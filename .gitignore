@@ -1,0 +1,29 @@
+# Secrets — nunca subir al repo
+.env
+
+# tracklistify runtime output
+.tracklistify/
+
+# Descargas y datos de usuario
+downloads/
+data/
+
+# slskd runtime files
+slskd/logs/
+slskd/config/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# macOS
+.DS_Store
+
+# Editor
+.idea/
+.vscode/
+*.swp

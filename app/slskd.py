@@ -1,0 +1,190 @@
+import asyncio
+import logging
+import re
+from typing import Callable, Optional
+
+import aiohttp
+
+logger = logging.getLogger(__name__)
+
+# Keywords that signal a long/DJ-friendly version
+_EXTENDED_RE = re.compile(
+    r'\b(extended|club\s*mix|original\s*mix|dub\s*mix|full\s*(length|version)|'
+    r'12"\s*mix|12\s*inch|maxi|instrumental|long\s*version)\b',
+    re.I,
+)
+# Keywords that signal a short/radio version (deprioritized)
+_SHORT_RE = re.compile(
+    r'\b(radio\s*(edit|version|mix)|single\s*(edit|version|mix)|'
+    r'short\s*(edit|version|mix)|tv\s*(track|version)|edit)\b',
+    re.I,
+)
+_MIN_EXTENDED_SECS = 4 * 60  # tracks < 4 min are likely radio edits
+
+
+def _ext_score(filename: str, size: int, bitrate: int) -> int:
+    """0 = extended/long (best), 1 = neutral, 2 = short/radio (worst)."""
+    name = filename.replace("\\", "/").split("/")[-1]
+    if _EXTENDED_RE.search(name):
+        return 0
+    if _SHORT_RE.search(name):
+        return 2
+    # Estimate duration from size + bitrate
+    if bitrate and bitrate > 0:
+        duration_secs = size * 8 / (bitrate * 1000)
+        if duration_secs > _MIN_EXTENDED_SECS:
+            return 0
+        if duration_secs > 0 and duration_secs < 3.5 * 60:
+            return 2  # suspiciously short
+    return 1
+
+
+class SlskdClient:
+    def __init__(self, base_url: str, api_key: str):
+        self.base_url = base_url.rstrip("/")
+        self.headers = {"X-API-Key": api_key}
+
+    async def search(self, query: str, timeout: float = 60.0) -> list[dict]:
+        """Search Soulseek and poll until the search completes (Queued→InProgress→Completed)."""
+        async with aiohttp.ClientSession(headers=self.headers) as session:
+            async with session.post(
+                f"{self.base_url}/api/v0/searches",
+                json={"searchText": query},
+            ) as resp:
+                if resp.status not in (200, 201):
+                    logger.warning(f"Search POST failed: {resp.status}")
+                    return []
+                data = await resp.json()
+                search_id = data["id"]
+
+            loop = asyncio.get_event_loop()
+            deadline = loop.time() + timeout
+
+            while loop.time() < deadline:
+                await asyncio.sleep(3)
+                try:
+                    async with session.get(
+                        f"{self.base_url}/api/v0/searches/{search_id}",
+                    ) as resp:
+                        if resp.status != 200:
+                            continue
+                        state_data = await resp.json()
+                except Exception:
+                    continue
+
+                state = state_data.get("state", "")
+                logger.debug(
+                    f"Search '{query}': state={state} "
+                    f"responses={state_data.get('responseCount', 0)} "
+                    f"files={state_data.get('fileCount', 0)}"
+                )
+                if state not in ("Queued", "InProgress"):
+                    break
+
+            async with session.get(
+                f"{self.base_url}/api/v0/searches/{search_id}/responses",
+            ) as resp:
+                if resp.status != 200:
+                    return []
+                return await resp.json()
+
+    def best_candidates(
+        self, responses: list, fmt: str, quality: int, fallback: bool
+    ) -> list[tuple[str, str, int]]:
+        """Returns (username, filename, size) tuples ordered by preference.
+
+        Priority: format/quality match first, then extended versions before
+        radio edits, then by bitrate descending.
+        """
+        primary: list[tuple] = []    # exact format + quality
+        secondary: list[tuple] = []  # fallback quality or format
+
+        for r in responses:
+            username = r["username"]
+            for f in r.get("files", []):
+                filename = f["filename"]
+                ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+                size = f.get("size", 0)
+                bitrate = f.get("bitRate") or 0
+                escore = _ext_score(filename, size, bitrate)
+
+                if ext == fmt:
+                    if fmt in ("flac", "wav"):
+                        primary.append((username, filename, size, escore, 999))
+                    elif bitrate >= (quality - 4):
+                        primary.append((username, filename, size, escore, bitrate))
+                    elif fallback and bitrate >= 128:
+                        secondary.append((username, filename, size, escore, bitrate))
+                # flac → mp3 fallback
+                elif fallback and fmt == "flac" and ext == "mp3" and bitrate >= 320:
+                    secondary.append((username, filename, size, escore, bitrate))
+
+        # Sort: ext_score ascending (0=extended first), then bitrate descending
+        primary.sort(key=lambda x: (x[3], -x[4]))
+        secondary.sort(key=lambda x: (x[3], -x[4]))
+
+        return [(u, fn, s) for u, fn, s, _, __ in primary + secondary]
+
+    async def _queue_download(
+        self, username: str, filename: str, size: int
+    ) -> Optional[str]:
+        async with aiohttp.ClientSession(headers=self.headers) as session:
+            async with session.post(
+                f"{self.base_url}/api/v0/transfers/downloads/{username}",
+                json=[{"filename": filename, "size": size}],
+            ) as resp:
+                if resp.status != 201:
+                    return None
+                data = await resp.json()
+                enqueued = data.get("enqueued", [])
+                return enqueued[0]["id"] if enqueued else None
+
+    async def _poll_transfer(
+        self,
+        username: str,
+        transfer_id: str,
+        on_progress: Optional[Callable] = None,
+        timeout: float = 300.0,
+    ) -> bool:
+        loop = asyncio.get_event_loop()
+        deadline = loop.time() + timeout
+
+        async with aiohttp.ClientSession(headers=self.headers) as session:
+            while loop.time() < deadline:
+                await asyncio.sleep(3)
+                try:
+                    async with session.get(
+                        f"{self.base_url}/api/v0/transfers/downloads/{username}/{transfer_id}",
+                    ) as resp:
+                        if resp.status != 200:
+                            continue
+                        t = await resp.json()
+                except Exception:
+                    continue
+
+                state = t.get("stateDescription", "")
+                pct = t.get("percentComplete", 0)
+                speed = t.get("averageSpeed", 0)
+
+                if on_progress:
+                    await on_progress(pct, speed, state)
+
+                if "Succeeded" in state:
+                    return True
+                if any(x in state for x in ("Aborted", "Errored", "Failed", "Cancelled")):
+                    return False
+
+        return False
+
+    async def download_track(
+        self,
+        username: str,
+        filename: str,
+        size: int,
+        on_progress: Optional[Callable] = None,
+        timeout: float = 300.0,
+    ) -> bool:
+        transfer_id = await self._queue_download(username, filename, size)
+        if not transfer_id:
+            return False
+        return await self._poll_transfer(username, transfer_id, on_progress, timeout)

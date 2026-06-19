@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tracklistify</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --surface2: #1f1f1f;
+    --border: #2a2a2a;
+    --accent: #f97316;
+    --text: #e8e8e8;
+    --text-muted: #6b6b6b;
+    --text-dim: #999;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #eab308;
+    --blue: #3b82f6;
+    --radius: 8px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* ── Header ── */
+  header { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 10; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+  .logo-icon { width: 28px; height: 28px; background: var(--accent); border-radius: 6px; display: grid; place-items: center; font-size: 14px; }
+  #settings-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text-dim); padding: 7px 14px; border-radius: var(--radius); cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 6px; transition: background 0.15s; }
+  #settings-btn:hover { background: var(--surface); color: var(--text); }
+  .settings-badge { background: var(--red); color: #fff; font-size: 10px; font-weight: 700; border-radius: 10px; padding: 1px 5px; display: none; }
+  .settings-badge.show { display: inline; }
+
+  /* ── Setup banner ── */
+  #setup-banner { background: #1a1000; border: 1px solid #5a3a00; border-radius: 10px; padding: 14px 18px; display: none; align-items: flex-start; gap: 12px; }
+  #setup-banner.show { display: flex; }
+  .banner-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+  .banner-title { font-weight: 600; font-size: 14px; color: #f59e0b; }
+  .banner-sub { font-size: 12px; color: #a07030; margin-top: 3px; }
+  .banner-btn { margin-left: auto; background: #f59e0b; border: none; color: #000; padding: 7px 14px; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+
+  /* ── Main ── */
+  main { flex: 1; max-width: 820px; width: 100%; margin: 0 auto; padding: 32px 24px; display: flex; flex-direction: column; gap: 20px; }
+
+  /* ── URL input ── */
+  .input-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .input-row { display: flex; gap: 10px; }
+  #url-input { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 11px 14px; border-radius: var(--radius); font-size: 14px; font-family: var(--font); outline: none; transition: border-color 0.15s; }
+  #url-input:focus { border-color: var(--accent); }
+  #url-input::placeholder { color: var(--text-muted); }
+  #url-input:disabled { opacity: 0.4; }
+  #submit-btn { background: var(--accent); border: none; color: #fff; padding: 11px 22px; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: opacity 0.15s; }
+  #submit-btn:hover { opacity: 0.88; }
+  #submit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .input-hint { margin-top: 10px; color: var(--text-muted); font-size: 12px; }
+
+  /* ── Mode tabs ── */
+  .mode-tabs { display: flex; gap: 3px; background: var(--bg); border-radius: var(--radius); padding: 3px; margin-bottom: 14px; }
+  .mode-tab { flex: 1; background: transparent; border: 1px solid transparent; color: var(--text-muted); padding: 8px 6px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500; font-family: var(--font); transition: all 0.15s; }
+  .mode-tab:hover { color: var(--text); }
+  .mode-tab.active { background: var(--surface2); color: var(--text); border-color: var(--border); }
+
+  /* ── Tracklist paste area ── */
+  #tracklist-text { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 11px 14px; border-radius: var(--radius); font-size: 12px; font-family: ui-monospace, monospace; resize: vertical; outline: none; line-height: 1.6; min-height: 140px; }
+  #tracklist-text:focus { border-color: var(--accent); }
+  #tracklist-text::placeholder { color: var(--text-muted); }
+  #session-name-input { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 11px 14px; border-radius: var(--radius); font-size: 14px; font-family: var(--font); outline: none; transition: border-color 0.15s; }
+  #session-name-input:focus { border-color: var(--accent); }
+  #session-name-input::placeholder { color: var(--text-muted); }
+
+  /* ── Progress section ── */
+  #progress-section { display: none; }
+
+  .steps-bar { display: flex; align-items: center; margin-bottom: 14px; }
+  .step-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); flex: 1; }
+  .step-item.active { color: var(--accent); }
+  .step-item.done { color: var(--green); }
+  .step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+  .step-item.active .step-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .step-item.done .step-dot { background: var(--green); }
+  .step-connector { flex: 1; height: 1px; background: var(--border); margin: 0 8px; }
+
+  .progress-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+
+  .progress-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .progress-left { display: flex; align-items: center; gap: 8px; }
+  .spinner { width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner.hidden { display: none; }
+
+  #progress-step-label { font-size: 13px; font-weight: 600; color: var(--text); }
+  #elapsed-time { font-size: 12px; color: var(--text-muted); font-family: monospace; }
+
+  .progress-bar-wrap { background: var(--border); border-radius: 4px; height: 3px; overflow: hidden; margin-bottom: 14px; }
+  .progress-bar { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.4s ease; width: 0%; }
+
+  /* Activity log */
+  .activity-log { display: flex; flex-direction: column; gap: 4px; }
+  .log-line { font-size: 12px; color: var(--text-muted); display: flex; align-items: baseline; gap: 6px; line-height: 1.4; }
+  .log-line.new { color: var(--text-dim); }
+  .log-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; margin-top: 5px; }
+  .log-line.new .log-dot { background: var(--accent); }
+
+  /* ── Session folder ── */
+  #session-section { display: none; }
+  .session-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; display: flex; align-items: flex-start; gap: 14px; }
+  .session-icon { font-size: 22px; margin-top: 2px; }
+  .session-name { font-weight: 600; font-size: 15px; line-height: 1.3; }
+  .session-path { margin-top: 4px; font-size: 11px; color: var(--text-muted); font-family: monospace; word-break: break-all; }
+
+  /* ── Tracklist ── */
+  #tracklist-section { display: none; }
+  .section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 10px; }
+  .tracks-table { width: 100%; border-collapse: collapse; }
+  .tracks-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 8px 10px; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.06em; }
+  .tracks-table td { padding: 10px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .tracks-table tr:last-child td { border-bottom: none; }
+  .tracks-table tr:hover td { background: var(--surface2); }
+  .td-num { color: var(--text-muted); font-size: 12px; width: 30px; }
+  .td-time { color: var(--text-muted); font-family: monospace; font-size: 12px; width: 70px; }
+  .td-track { min-width: 160px; }
+  .td-artist { color: var(--text-dim); font-size: 13px; }
+  .td-conf { color: var(--text-muted); font-size: 12px; width: 55px; text-align: right; }
+  .td-status { width: 210px; }
+
+  .status-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
+  .status-pending { color: var(--text-muted); }
+  .status-searching { color: var(--blue); background: #1d2d4a; }
+  .status-downloading { color: var(--yellow); background: #2d2510; }
+  .status-done { color: var(--green); background: #122210; }
+  .status-not_found { color: var(--red); background: #2d1212; }
+
+  .track-progress-bar { margin-top: 4px; background: var(--border); border-radius: 2px; height: 2px; overflow: hidden; }
+  .track-progress-fill { height: 100%; background: var(--yellow); border-radius: 2px; transition: width 0.3s ease; }
+
+  /* ── Complete ── */
+  #complete-section { display: none; }
+  .complete-card { background: #0e2210; border: 1px solid #1a4422; border-radius: 12px; padding: 18px 20px; display: flex; align-items: center; gap: 14px; }
+  .complete-icon { font-size: 24px; }
+  .complete-title { font-weight: 600; font-size: 15px; color: var(--green); }
+  .complete-sub { margin-top: 3px; font-size: 12px; color: #6b9e7a; }
+
+  /* ── Settings drawer ── */
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 20; }
+  .overlay.open { display: block; }
+  .settings-drawer { position: fixed; top: 0; right: 0; width: 380px; height: 100vh; background: var(--surface); border-left: 1px solid var(--border); z-index: 30; padding: 24px; display: flex; flex-direction: column; gap: 18px; transform: translateX(100%); transition: transform 0.25s ease; overflow-y: auto; }
+  .settings-drawer.open { transform: translateX(0); }
+  .drawer-header { display: flex; align-items: center; justify-content: space-between; }
+  .drawer-title { font-weight: 700; font-size: 15px; }
+  #close-settings { background: none; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer; padding: 4px; }
+  #close-settings:hover { color: var(--text); }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .field input[type="text"], .field input[type="password"], .field select { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 9px 12px; border-radius: var(--radius); font-size: 13px; font-family: var(--font); outline: none; width: 100%; transition: border-color 0.15s; }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field select option { background: var(--surface2); }
+  .field-hint { font-size: 11px; color: var(--text-muted); }
+  .field-hint.warn { color: #a07030; background: #1a1000; border: 1px solid #3a2800; border-radius: 6px; padding: 7px 10px; line-height: 1.5; }
+
+  /* Input + icon button side by side */
+  .input-with-btn { display: flex; gap: 0; }
+  .input-with-btn input { flex: 1; border-radius: var(--radius) 0 0 var(--radius); }
+  .input-with-btn input:focus { border-color: var(--accent); }
+  .icon-btn { background: var(--surface2); border: 1px solid var(--border); border-left: none; color: var(--text-dim); padding: 0 11px; border-radius: 0 var(--radius) var(--radius) 0; cursor: pointer; font-size: 15px; transition: background 0.15s, color 0.15s; white-space: nowrap; }
+  .icon-btn:hover { background: var(--border); color: var(--text); }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 2px 0; }
+
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; }
+  .toggle-label { display: flex; flex-direction: column; gap: 2px; }
+  .toggle-label span:first-child { font-size: 13px; font-weight: 500; }
+  .toggle-label span:last-child { font-size: 11px; color: var(--text-muted); }
+  .toggle { position: relative; width: 40px; height: 22px; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; inset: 0; background: var(--border); border-radius: 22px; cursor: pointer; transition: background 0.2s; }
+  .toggle-slider::before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform 0.2s; }
+  .toggle input:checked + .toggle-slider { background: var(--accent); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(18px); }
+
+  .drawer-footer { position: sticky; bottom: 0; background: var(--surface); padding-top: 14px; margin-top: 4px; border-top: 1px solid var(--border); }
+  #save-config { background: var(--accent); border: none; color: #fff; padding: 11px; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; width: 100%; transition: background 0.2s, opacity 0.15s; }
+  #save-config:hover { opacity: 0.9; }
+  #save-config.saved { background: var(--green); }
+  #quality-field { transition: opacity 0.2s; }
+
+  .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">♫</div>
+    Tracklistify
+  </div>
+  <button id="settings-btn">⚙ Ajustes <span class="settings-badge" id="settings-badge">!</span></button>
+</header>
+
+<main>
+  <!-- Setup banner -->
+  <div id="setup-banner">
+    <div class="banner-icon">⚠️</div>
+    <div>
+      <div class="banner-title">Configura tu entorno antes de continuar</div>
+      <div class="banner-sub">Necesitas introducir tus credenciales de Soulseek y elegir una carpeta de descarga.</div>
+    </div>
+    <button class="banner-btn" onclick="openSettings()">Configurar ahora</button>
+  </div>
+
+  <!-- Input Card -->
+  <div class="input-card">
+    <div class="mode-tabs" id="mode-tabs">
+      <button class="mode-tab active" data-mode="full">Análisis Completo</button>
+      <button class="mode-tab" data-mode="tracklist_only">Solo Tracklist</button>
+      <button class="mode-tab" data-mode="download_only">Descargar Tracklist</button>
+    </div>
+
+    <!-- URL area (full + tracklist_only) -->
+    <div id="url-area">
+      <div class="input-row">
+        <input id="url-input" type="text" placeholder="Pega el enlace de la sesión DJ (YouTube, SoundCloud, Mixcloud...)" />
+        <button id="submit-btn">Analizar y Descargar</button>
+      </div>
+      <p class="input-hint" id="mode-hint">Identifica los tracks automáticamente y los descarga de Soulseek.</p>
+    </div>
+
+    <!-- Tracklist paste area (download_only) -->
+    <div id="paste-area" style="display:none">
+      <textarea id="tracklist-text" placeholder="Pega aquí el tracklist...&#10;&#10;Formatos aceptados:&#10;  Artista - Título&#10;  00:00:00  Artista - Título&#10;  1. Artista - Título"></textarea>
+      <div class="input-row" style="margin-top:10px">
+        <input id="session-name-input" type="text" placeholder="Nombre de la sesión (opcional, ej: Boiler Room Berlin 2024)" />
+        <button id="submit-btn-dl">Descargar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pipeline progress -->
+  <div id="progress-section">
+    <div class="steps-bar">
+      <div class="step-item" data-step="downloading"><div class="step-dot"></div><span>Descarga</span></div>
+      <div class="step-connector"></div>
+      <div class="step-item" data-step="identifying"><div class="step-dot"></div><span>Fingerprint</span></div>
+      <div class="step-connector"></div>
+      <div class="step-item" data-step="soulseek"><div class="step-dot"></div><span>Soulseek</span></div>
+      <div class="step-connector"></div>
+      <div class="step-item" data-step="done"><div class="step-dot"></div><span>Listo</span></div>
+    </div>
+
+    <div class="progress-card">
+      <div class="progress-header">
+        <div class="progress-left">
+          <div class="spinner" id="main-spinner"></div>
+          <span id="progress-step-label">Iniciando...</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span id="elapsed-time">00:00</span>
+          <button id="stop-btn" onclick="stopJob()" style="display:none;padding:4px 12px;font-size:12px;background:#3a1a1a;color:#f87171;border:1px solid #7f1d1d;border-radius:6px;cursor:pointer;">&#x25A0; Detener</button>
+        </div>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+      <div class="activity-log" id="activity-log">
+        <div class="log-line new"><div class="log-dot"></div><span>Conectando con el servidor...</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Session folder -->
+  <div id="session-section">
+    <div class="session-card">
+      <div class="session-icon">📁</div>
+      <div>
+        <div class="session-name" id="session-name">—</div>
+        <div class="session-path" id="session-path">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tracklist -->
+  <div id="tracklist-section">
+    <div class="section-title">Tracklist</div>
+    <table class="tracks-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Tiempo</th>
+          <th>Track</th>
+          <th>Artista</th>
+          <th style="text-align:right">Conf.</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody id="tracks-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Complete -->
+  <div id="complete-section">
+    <div class="complete-card">
+      <div class="complete-icon">✅</div>
+      <div>
+        <div class="complete-title">¡Descarga completada!</div>
+        <div class="complete-sub" id="complete-sub">—</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Overlay -->
+<div class="overlay" id="overlay"></div>
+
+<!-- Settings drawer -->
+<div class="settings-drawer" id="settings-drawer">
+  <div class="drawer-header">
+    <div class="drawer-title">Ajustes</div>
+    <button id="close-settings">✕</button>
+  </div>
+
+  <div class="section-label">Soulseek</div>
+
+  <div class="field">
+    <label>Usuario</label>
+    <input type="text" id="cfg-slsk-user" placeholder="tu_usuario_de_soulseek" autocomplete="off" spellcheck="false" />
+  </div>
+
+  <div class="field">
+    <label>Contraseña</label>
+    <div class="input-with-btn">
+      <input type="password" id="cfg-slsk-pass" placeholder="••••••••" autocomplete="new-password" />
+      <button type="button" class="icon-btn" id="toggle-pass" title="Mostrar/ocultar contraseña">👁</button>
+    </div>
+    <span class="field-hint warn">⚠ Si cambias el usuario o la contraseña, <strong>slskd se reconectará automáticamente</strong> a Soulseek con las nuevas credenciales. Tarda unos segundos.</span>
+  </div>
+
+  <hr class="divider" />
+  <div class="section-label">Descarga</div>
+
+  <div class="field">
+    <label>Carpeta de descarga</label>
+    <div class="input-with-btn">
+      <input type="text" id="cfg-path" placeholder="/Users/tu/Music/Tracklistify" />
+      <button type="button" class="icon-btn" id="pick-folder-btn" title="Elegir carpeta">📁</button>
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Formato</label>
+    <select id="cfg-format">
+      <option value="mp3">MP3</option>
+      <option value="flac">FLAC</option>
+      <option value="wav">WAV</option>
+    </select>
+  </div>
+
+  <div class="field" id="quality-field">
+    <label>Calidad MP3</label>
+    <select id="cfg-quality">
+      <option value="320">320 kbps (alta)</option>
+      <option value="192">192 kbps (media)</option>
+      <option value="128">128 kbps (baja)</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <div class="toggle-row">
+      <div class="toggle-label">
+        <span>Fallback de calidad</span>
+        <span>Bajar la calidad si no hay la pedida</span>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="cfg-fallback" />
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="drawer-footer">
+    <button id="save-config">Guardar ajustes</button>
+  </div>
+</div>
+
+<script>
+// ── Settings ──────────────────────────────────────────────────────────
+const drawer = document.getElementById('settings-drawer');
+const overlay = document.getElementById('overlay');
+
+document.getElementById('settings-btn').onclick = () => openSettings();
+document.getElementById('close-settings').onclick = () => closeSettings();
+overlay.onclick = () => closeSettings();
+
+function openSettings() {
+  drawer.classList.add('open');
+  overlay.classList.add('open');
+  loadConfig();
+}
+
+function closeSettings() {
+  drawer.classList.remove('open');
+  overlay.classList.remove('open');
+}
+
+async function loadConfig() {
+  const cfg = await fetch('/api/config').then(r => r.json());
+  document.getElementById('cfg-slsk-user').value = cfg.slsk_username || '';
+  // Never pre-fill password — show placeholder indicating if one is saved
+  document.getElementById('cfg-slsk-pass').value = '';
+  document.getElementById('cfg-slsk-pass').placeholder = cfg.slsk_password === '***' ? '(contraseña guardada — déjalo vacío para no cambiarla)' : 'Introduce tu contraseña';
+  document.getElementById('cfg-path').value = cfg.download_path || '';
+  document.getElementById('cfg-format').value = cfg.format || 'mp3';
+  document.getElementById('cfg-quality').value = cfg.quality || 320;
+  document.getElementById('cfg-fallback').checked = cfg.quality_fallback !== false;
+  updateQualityVisibility();
+}
+
+// ── Eye toggle ────────────────────────────────────────────────────────
+document.getElementById('toggle-pass').addEventListener('click', () => {
+  const inp = document.getElementById('cfg-slsk-pass');
+  const btn = document.getElementById('toggle-pass');
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    inp.type = 'password';
+    btn.textContent = '👁';
+  }
+});
+
+// ── Native folder picker ──────────────────────────────────────────────
+document.getElementById('pick-folder-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('pick-folder-btn');
+  btn.textContent = '⏳';
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/pick-folder').then(r => r.json());
+    if (res.path) {
+      document.getElementById('cfg-path').value = res.path;
+    }
+  } catch (e) {
+    // silently ignore
+  } finally {
+    btn.textContent = '📁';
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('cfg-format').onchange = updateQualityVisibility;
+
+function updateQualityVisibility() {
+  const fmt = document.getElementById('cfg-format').value;
+  document.getElementById('quality-field').style.opacity = fmt === 'mp3' ? '1' : '0.35';
+  document.getElementById('cfg-quality').disabled = fmt !== 'mp3';
+}
+
+document.getElementById('save-config').onclick = async () => {
+  const passVal = document.getElementById('cfg-slsk-pass').value.trim();
+  const body = {
+    download_path: document.getElementById('cfg-path').value.trim(),
+    format: document.getElementById('cfg-format').value,
+    quality: parseInt(document.getElementById('cfg-quality').value),
+    quality_fallback: document.getElementById('cfg-fallback').checked,
+    slsk_username: document.getElementById('cfg-slsk-user').value.trim(),
+  };
+  if (passVal) body.slsk_password = passVal; // only send if changed
+
+  const saveBtn = document.getElementById('save-config');
+  saveBtn.disabled = true;
+  saveBtn.textContent = 'Guardando...';
+
+  await fetch('/api/config', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  saveBtn.textContent = passVal ? '✓ Guardado — reiniciando slskd...' : '✓ Guardado';
+  saveBtn.classList.add('saved');
+  setTimeout(() => {
+    saveBtn.textContent = 'Guardar ajustes';
+    saveBtn.classList.remove('saved');
+    saveBtn.disabled = false;
+  }, 2500);
+
+  setTimeout(() => checkConfigStatus(), 500);
+};
+
+// ── Config status check ───────────────────────────────────────────────
+async function checkConfigStatus() {
+  const status = await fetch('/api/config/status').then(r => r.json());
+  const banner = document.getElementById('setup-banner');
+  const badge = document.getElementById('settings-badge');
+
+  // tracklist_only doesn't need Soulseek credentials
+  const needsSlskd = currentMode !== 'tracklist_only';
+  const blocked = needsSlskd && !status.configured;
+
+  if (blocked) {
+    banner.classList.add('show');
+    badge.classList.add('show');
+    submitBtn.disabled = true;
+    submitBtnDl.disabled = true;
+    urlInput.disabled = true;
+  } else {
+    banner.classList.remove('show');
+    badge.classList.remove('show');
+    submitBtn.disabled = false;
+    submitBtnDl.disabled = false;
+    urlInput.disabled = false;
+  }
+}
+
+// ── Elapsed timer ─────────────────────────────────────────────────────
+let timerInterval = null;
+let jobStartTime = null;
+
+function startTimer() {
+  jobStartTime = Date.now();
+  timerInterval = setInterval(() => {
+    const secs = Math.floor((Date.now() - jobStartTime) / 1000);
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    document.getElementById('elapsed-time').textContent = `${mm}:${ss}`;
+  }, 1000);
+}
+
+function stopTimer() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+
+// ── Activity log ──────────────────────────────────────────────────────
+const LOG_MAX = 5;
+let logLines = [];
+
+function pushLog(msg) {
+  logLines.push(msg);
+  if (logLines.length > LOG_MAX) logLines.shift();
+  const el = document.getElementById('activity-log');
+  el.innerHTML = logLines.map((l, i) => {
+    const isNew = i === logLines.length - 1;
+    return `<div class="log-line${isNew ? ' new' : ''}"><div class="log-dot"></div><span>${esc(l)}</span></div>`;
+  }).join('');
+}
+
+// ── Mode selector ─────────────────────────────────────────────────────
+let currentMode = 'full';
+
+const MODE_HINTS = {
+  full: 'Identifica los tracks automáticamente y los descarga de Soulseek.',
+  tracklist_only: 'Analiza el audio y genera el tracklist.txt. Sin descarga de Soulseek.',
+  download_only: 'Proporciona el tracklist y descarga los temas directamente de Soulseek.',
+};
+const MODE_BTN_LABELS = {
+  full: 'Analizar y Descargar',
+  tracklist_only: 'Generar Tracklist',
+  download_only: 'Descargar',
+};
+
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    currentMode = tab.dataset.mode;
+    document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t === tab));
+    const isDownloadOnly = currentMode === 'download_only';
+    document.getElementById('url-area').style.display = isDownloadOnly ? 'none' : 'block';
+    document.getElementById('paste-area').style.display = isDownloadOnly ? 'block' : 'none';
+    document.getElementById('submit-btn').textContent = MODE_BTN_LABELS[currentMode];
+    document.getElementById('mode-hint').textContent = MODE_HINTS[currentMode];
+    checkConfigStatus();
+  });
+});
+
+// ── Pipeline ──────────────────────────────────────────────────────────
+const urlInput = document.getElementById('url-input');
+const submitBtn = document.getElementById('submit-btn');
+const submitBtnDl = document.getElementById('submit-btn-dl');
+let currentJobId = null;
+let currentES = null;
+
+submitBtn.onclick = () => startJob();
+submitBtnDl.onclick = () => startJob();
+urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') startJob(); });
+
+function setStopBtn(visible) {
+  document.getElementById('stop-btn').style.display = visible ? 'inline-block' : 'none';
+}
+
+function setInputsDisabled(disabled) {
+  submitBtn.disabled = disabled;
+  submitBtnDl.disabled = disabled;
+  urlInput.disabled = disabled;
+  document.getElementById('tracklist-text').disabled = disabled;
+  document.getElementById('session-name-input').disabled = disabled;
+}
+
+function jobDone() {
+  stopTimer();
+  setStopBtn(false);
+  setInputsDisabled(false);
+  currentJobId = null;
+  currentES = null;
+}
+
+function stopJob() {
+  if (!currentJobId) return;
+  const jid = currentJobId;
+
+  // Null handlers BEFORE closing so onerror doesn't fire
+  if (currentES) {
+    currentES.onmessage = null;
+    currentES.onerror = null;
+    currentES.close();
+    currentES = null;
+  }
+
+  // Fire cancel in background — no await, don't block the UI
+  fetch(`/api/jobs/${jid}`, { method: 'DELETE' }).catch(() => {});
+
+  // Update UI immediately
+  setStep('Detenido', false);
+  document.getElementById('main-spinner').classList.add('hidden');
+  pushLog('Proceso detenido por el usuario');
+  jobDone();
+}
+
+function cleanYouTubeUrl(raw) {
+  try {
+    const u = new URL(raw.trim());
+    if (u.hostname.includes('youtube.com')) {
+      const v = u.searchParams.get('v');
+      return v ? `https://www.youtube.com/watch?v=${v}` : raw;
+    }
+    if (u.hostname.includes('youtu.be')) {
+      return `https://youtu.be${u.pathname}`;
+    }
+  } catch (_) {}
+  return raw.trim();
+}
+
+function startJob() {
+  let body = { mode: currentMode };
+
+  if (currentMode === 'download_only') {
+    const text = document.getElementById('tracklist-text').value.trim();
+    if (!text) return;
+    body.tracklist_text = text;
+    const name = document.getElementById('session-name-input').value.trim();
+    if (name) body.session_name = name;
+  } else {
+    const url = cleanYouTubeUrl(urlInput.value);
+    urlInput.value = url;
+    if (!url) return;
+    body.url = url;
+  }
+
+  resetUI();
+  setInputsDisabled(true);
+  document.getElementById('progress-section').style.display = 'block';
+  startTimer();
+  setStopBtn(true);
+  pushLog('Conectando con el servidor...');
+  launchJob(body);
+}
+
+async function launchJob(body) {
+  try {
+    const res = await fetch('/api/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      setStep('Error', false);
+      pushLog('❌ ' + (err.detail || 'Error desconocido'));
+      jobDone();
+      return;
+    }
+    const { job_id } = await res.json();
+    currentJobId = job_id;
+    const es = new EventSource(`/api/jobs/${job_id}/stream`);
+    currentES = es;
+    es.onmessage = e => handleEvent(JSON.parse(e.data), es);
+    es.onerror = () => {
+      pushLog('❌ Error de conexión SSE');
+      es.close();
+      jobDone();
+    };
+  } catch (e) {
+    pushLog('❌ ' + e.message);
+    jobDone();
+  }
+}
+
+function handleEvent(ev, es) {
+  switch (ev.type) {
+    case 'step':      handleStep(ev); break;
+    case 'tracklist': renderTracklist(ev.tracks); break;
+    case 'folder':    showFolder(ev.name, ev.folder); break;
+    case 'track_status':   updateTrackStatus(ev); break;
+    case 'track_progress': updateTrackProgress(ev); break;
+    case 'complete':  showComplete(ev); es.close(); setStopBtn(false); break;
+    case 'cancelled':
+      setStep('Cancelado', false);
+      pushLog('Proceso cancelado');
+      document.getElementById('main-spinner').classList.add('hidden');
+      es.close();
+      jobDone();
+      break;
+    case 'error':
+      setStep('Error', false);
+      pushLog('❌ ' + ev.message);
+      document.getElementById('main-spinner').classList.add('hidden');
+      es.close();
+      jobDone();
+      break;
+    case 'stream_end':
+      es.close();
+      jobDone();
+      break;
+  }
+}
+
+const STEP_MAP = {
+  downloading: 'downloading', processing: 'downloading', splitting: 'identifying',
+  identifying: 'identifying', done_identifying: 'identifying',
+};
+const STEP_LABELS = {
+  downloading: 'Descargando audio', processing: 'Procesando audio',
+  splitting: 'Dividiendo en segmentos', identifying: 'Fingerprinting',
+  done_identifying: 'Tracklist extraído', soulseek: 'Buscando en Soulseek', done: 'Completado',
+};
+const STEP_ORDER = ['downloading', 'identifying', 'soulseek', 'done'];
+
+function handleStep(ev) {
+  const uiStep = STEP_MAP[ev.step] || ev.step;
+  activateStep(uiStep);
+  const label = STEP_LABELS[ev.step] || ev.step;
+  setStep(label, true);
+  pushLog(ev.message || label);
+  if (ev.progress != null) {
+    document.getElementById('progress-bar').style.width = `${Math.min(ev.progress, 100)}%`;
+  }
+}
+
+function setStep(label, spinning) {
+  document.getElementById('progress-step-label').textContent = label;
+  document.getElementById('main-spinner').classList.toggle('hidden', !spinning);
+}
+
+function activateStep(step) {
+  document.querySelectorAll('.step-item').forEach(el => {
+    const s = el.dataset.step;
+    const idx = STEP_ORDER.indexOf(s);
+    const cur = STEP_ORDER.indexOf(step);
+    el.classList.toggle('active', s === step);
+    el.classList.toggle('done', idx < cur);
+  });
+}
+
+function renderTracklist(tracks) {
+  activateStep('soulseek');
+  setStep('Buscando en Soulseek', true);
+  pushLog(`Tracklist listo — ${tracks.length} tracks. Iniciando búsquedas en Soulseek...`);
+  document.getElementById('progress-bar').style.width = '100%';
+  document.getElementById('tracklist-section').style.display = 'block';
+
+  const tbody = document.getElementById('tracks-body');
+  tbody.innerHTML = '';
+  tracks.forEach((t, i) => {
+    const tr = document.createElement('tr');
+    tr.id = `track-${i}`;
+    tr.innerHTML = `
+      <td class="td-num">${String(i + 1).padStart(2, '0')}</td>
+      <td class="td-time">${t.time_in_mix}</td>
+      <td class="td-track"><strong>${esc(t.song_name)}</strong></td>
+      <td class="td-artist">${esc(t.artist)}</td>
+      <td class="td-conf">${t.confidence.toFixed(0)}%</td>
+      <td class="td-status">
+        <span class="status-badge status-pending" id="status-${i}">— pendiente</span>
+        <div class="track-progress-bar" id="tpb-${i}" style="display:none">
+          <div class="track-progress-fill" id="tpf-${i}" style="width:0%"></div>
+        </div>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function updateTrackStatus(ev) {
+  const el = document.getElementById(`status-${ev.index}`);
+  if (!el) return;
+  const msgs = {
+    searching: `🔍 Buscando...`,
+    downloading: `⬇ ${ev.user || ''}`,
+    done: `✓ Descargado`,
+    not_found: `✗ No encontrado`,
+  };
+  el.textContent = msgs[ev.status] || ev.status;
+  el.className = `status-badge status-${ev.status}`;
+
+  const tpb = document.getElementById(`tpb-${ev.index}`);
+  if (tpb) tpb.style.display = ev.status === 'downloading' ? 'block' : 'none';
+
+  if (ev.status === 'done') {
+    const tpf = document.getElementById(`tpf-${ev.index}`);
+    if (tpf) tpf.style.width = '100%';
+    pushLog(`✓ ${ev.filename || 'track ' + (ev.index + 1)} descargado`);
+  } else if (ev.status === 'not_found') {
+    pushLog(`✗ Track ${ev.index + 1} no encontrado en Soulseek`);
+  } else if (ev.status === 'searching') {
+    pushLog(`🔍 Buscando: ${ev.query}`);
+  }
+}
+
+function updateTrackProgress(ev) {
+  const fill = document.getElementById(`tpf-${ev.index}`);
+  if (fill) fill.style.width = `${ev.progress}%`;
+  const el = document.getElementById(`status-${ev.index}`);
+  if (el && el.className.includes('downloading')) {
+    const spd = ev.speed_kb ? ` · ${ev.speed_kb} KB/s` : '';
+    el.textContent = `⬇ ${ev.progress.toFixed(0)}%${spd}`;
+  }
+}
+
+function showFolder(name, folder) {
+  document.getElementById('session-section').style.display = 'block';
+  document.getElementById('session-name').textContent = name;
+  document.getElementById('session-path').textContent = folder;
+  pushLog(`📁 Carpeta creada: ${name}`);
+}
+
+function showComplete(ev) {
+  activateStep('done');
+  document.querySelectorAll('.step-item').forEach(el => { el.classList.add('done'); el.classList.remove('active'); });
+  setStep('Completado', false);
+  stopTimer();
+  document.getElementById('main-spinner').classList.add('hidden');
+  document.getElementById('progress-bar').style.width = '100%';
+  document.getElementById('complete-section').style.display = 'block';
+  document.getElementById('complete-sub').textContent =
+    `${ev.done} de ${ev.total} tracks descargados · ${ev.folder}`;
+  pushLog(`✅ Completado: ${ev.done}/${ev.total} tracks`);
+  submitBtn.disabled = false;
+  urlInput.disabled = false;
+}
+
+function resetUI() {
+  logLines = [];
+  document.getElementById('tracklist-section').style.display = 'none';
+  document.getElementById('session-section').style.display = 'none';
+  document.getElementById('complete-section').style.display = 'none';
+  document.getElementById('tracks-body').innerHTML = '';
+  document.getElementById('progress-bar').style.width = '0%';
+  document.getElementById('main-spinner').classList.remove('hidden');
+  document.getElementById('elapsed-time').textContent = '00:00';
+  document.getElementById('activity-log').innerHTML = '';
+  document.querySelectorAll('.step-item').forEach(el => el.classList.remove('active', 'done'));
+  setStopBtn(false);
+  stopTimer();
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────
+checkConfigStatus();
+loadConfig();
+</script>
+</body>
+</html>

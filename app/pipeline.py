@@ -1,0 +1,367 @@
+import asyncio
+import json
+import logging
+import re
+import shutil
+from pathlib import Path
+from typing import Any, Awaitable, Callable
+
+from .config import AppConfig
+from .slskd import SlskdClient
+from .utils import (
+    clean_url,
+    get_provider,
+    make_folder_name,
+    make_track_filename,
+    parse_tracklist_text,
+    write_tracklist_txt,
+)
+
+logger = logging.getLogger(__name__)
+
+PROJECT_ROOT = Path(__file__).parent.parent
+DOWNLOADS_DIR = PROJECT_ROOT / "downloads"
+
+def _find_bin(name: str) -> Path:
+    """Find binary: prefer system PATH (Docker), fall back to local .venv."""
+    found = shutil.which(name)
+    if found:
+        return Path(found)
+    return PROJECT_ROOT / ".venv" / "bin" / name
+
+TRACKLISTIFY_BIN = _find_bin("tracklistify")
+YTDLP_BIN = _find_bin("yt-dlp")
+
+
+Emit = Callable[[str, dict], Awaitable[None]]
+
+
+async def run_pipeline(
+    config: AppConfig,
+    emit: Emit,
+    mode: str = "full",
+    url: str | None = None,
+    tracklist_text: str | None = None,
+    session_name: str | None = None,
+):
+    """
+    mode="full"           — URL → fingerprint → Soulseek download
+    mode="tracklist_only" — URL → fingerprint → folder + txt (no download)
+    mode="download_only"  — pasted tracklist text → Soulseek download
+    """
+    if url:
+        url = clean_url(url)
+
+    # ── Mode: download_only (pasted tracklist) ────────────────────────
+    if mode == "download_only":
+        if not tracklist_text:
+            await emit("error", {"message": "No se proporcionó ningún tracklist."})
+            return
+
+        tracks = parse_tracklist_text(tracklist_text)
+        if not tracks:
+            await emit("error", {"message": "No se pudo parsear ningún track del texto. Formato esperado: Artista - Título"})
+            return
+
+        title = session_name or "Sesión Manual"
+        folder_name = make_folder_name("WEB", "", title).replace("[WEB]  - ", "[MAN] ") if not session_name else f"[MAN] {session_name}"
+        session_folder = Path(config.download_path) / folder_name
+        session_folder.mkdir(parents=True, exist_ok=True)
+        write_tracklist_txt(session_folder, url or "", tracks, title)
+        await emit("folder", {"folder": str(session_folder), "name": folder_name})
+        await emit("tracklist", {"tracks": tracks, "mix_info": {"title": title}})
+        await _download_tracks(tracks, session_folder, config, emit)
+        return
+
+    # ── Modes: full / tracklist_only — need URL fingerprint ──────────
+    if not url:
+        await emit("error", {"message": "Se requiere una URL."})
+        return
+
+    await emit("step", {"step": "downloading", "message": "Descargando audio...", "progress": 0})
+    tracks, mix_info = await _run_tracklistify(url, emit)
+
+    provider = get_provider(url)
+    uploader = mix_info.get("uploader", "Unknown")
+    title = mix_info.get("title", "Unknown Session")
+    folder_name = make_folder_name(provider, uploader, title)
+    session_folder = Path(config.download_path) / folder_name
+    session_folder.mkdir(parents=True, exist_ok=True)
+    write_tracklist_txt(session_folder, url, tracks, title)
+    await emit("folder", {"folder": str(session_folder), "name": folder_name})
+
+    if not tracks:
+        await emit("error", {"message": f"No se identificaron pistas en el audio. Carpeta creada en: {session_folder}"})
+        return
+
+    await emit("tracklist", {"tracks": tracks, "mix_info": mix_info})
+
+    if mode == "tracklist_only":
+        await emit("complete", {"folder": str(session_folder), "total": len(tracks), "done": 0})
+        return
+
+    # ── mode == "full": download from Soulseek ────────────────────────
+    await _download_tracks(tracks, session_folder, config, emit)
+
+
+async def _download_tracks(tracks: list, session_folder: Path, config: AppConfig, emit: Emit):
+    client = SlskdClient(config.slskd_url, config.slskd_api_key)
+    done_count = 0
+
+    for i, track in enumerate(tracks):
+        artist = track["artist"]
+        song = track["song_name"]
+
+        queries = _build_search_queries(artist, song)
+        candidates = []
+
+        await emit("step", {
+            "step": "soulseek",
+            "message": f"[{i+1}/{len(tracks)}] Buscando: {artist} — {song}",
+        })
+
+        for q_idx, query in enumerate(queries):
+            await emit("track_status", {"index": i, "status": "searching", "query": query})
+            timeout = 60.0 if q_idx == 0 else 45.0
+            responses = await client.search(query, timeout=timeout)
+            candidates = client.best_candidates(
+                responses, config.format, config.quality, config.quality_fallback
+            )
+            if candidates:
+                break
+
+        if not candidates:
+            await emit("track_status", {"index": i, "status": "not_found"})
+            continue
+
+        downloaded = False
+        for username, filename, size in candidates[:5]:
+            file_label = filename.replace("\\", "/").split("/")[-1]
+            await emit("step", {
+                "step": "soulseek",
+                "message": f"[{i+1}/{len(tracks)}] Descargando: {file_label}",
+            })
+            await emit("track_status", {
+                "index": i, "status": "downloading",
+                "user": username, "file": file_label,
+            })
+
+            async def on_progress(pct, speed, state, _i=i):
+                await emit("track_progress", {
+                    "index": _i,
+                    "progress": round(pct, 1),
+                    "speed_kb": round(speed / 1024),
+                })
+
+            success = await client.download_track(username, filename, size, on_progress)
+            if success:
+                dest_filename = make_track_filename(i + 1, artist, song, config.format)
+                moved = _move_downloaded_file(filename, session_folder, dest_filename)
+                done_count += 1
+                await emit("step", {
+                    "step": "soulseek",
+                    "message": f"[{i+1}/{len(tracks)}] ✓ Descargado: {artist} — {song}",
+                })
+                await emit("track_status", {
+                    "index": i, "status": "done", "filename": dest_filename, "moved": moved,
+                })
+                downloaded = True
+                break
+
+        if not downloaded:
+            await emit("step", {
+                "step": "soulseek",
+                "message": f"[{i+1}/{len(tracks)}] ✗ No encontrado: {artist} — {song}",
+            })
+            await emit("track_status", {"index": i, "status": "not_found"})
+
+    await emit("complete", {
+        "folder": str(session_folder),
+        "total": len(tracks),
+        "done": done_count,
+    })
+
+
+def _move_downloaded_file(remote_path: str, dest_folder: Path, dest_filename: str) -> bool:
+    basename = remote_path.replace("\\", "/").split("/")[-1]
+    matches = list(DOWNLOADS_DIR.rglob(basename))
+    if not matches:
+        return False
+
+    source = max(matches, key=lambda p: p.stat().st_mtime)
+    dest = dest_folder / dest_filename
+    try:
+        shutil.move(str(source), str(dest))
+        try:
+            source.parent.rmdir()
+        except OSError:
+            pass
+        return True
+    except Exception as e:
+        logger.error(f"Move failed {source} → {dest}: {e}")
+        return False
+
+
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[mK]")
+_PARENS_RE = re.compile(r'\s*[\(\[].*?[\)\]]')
+_FEAT_RE = re.compile(r'[&,]|\bfeat\.?|\bft\.?|\bvs\.?', re.I)
+
+
+def _strip_ansi(text: str) -> str:
+    return _ANSI_RE.sub("", text)
+
+
+def _build_search_queries(artist: str, title: str) -> list[str]:
+    """Return search queries from specific to broad for Soulseek."""
+    clean_title = _PARENS_RE.sub('', title).strip()
+    first_artist = _FEAT_RE.split(artist)[0].strip()
+
+    seen: set[str] = set()
+    queries: list[str] = []
+
+    def add(q: str):
+        q = q.strip()
+        if q and q not in seen:
+            seen.add(q)
+            queries.append(q)
+
+    # Most likely to match: first artist + clean title
+    add(f"{first_artist} {clean_title}")
+    # Title before artist (common in Soulseek filenames)
+    add(f"{clean_title} {first_artist}")
+    # First artist + full title (with parentheses)
+    if title != clean_title:
+        add(f"{first_artist} {title}")
+    # Full artist + clean title
+    if artist != first_artist:
+        add(f"{artist} {clean_title}")
+    # Fallback: full artist + full title
+    add(f"{artist} {title}")
+
+    return queries
+
+
+async def _run_tracklistify(url: str, emit: Emit) -> tuple[list, dict]:
+    mix_info: dict = {}
+    cmd = [str(TRACKLISTIFY_BIN), url, "-f", "json", "-v"]
+
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
+        cwd=str(PROJECT_ROOT),
+    )
+
+    output_file = None
+    buf = b""
+    TIMEOUT = 45 * 60  # 45 minutes max
+
+    try:
+        async with asyncio.timeout(TIMEOUT):
+            while True:
+                chunk = await proc.stdout.read(512)
+                if not chunk:
+                    break
+                buf += chunk
+                # Split on \r and \n, keep last incomplete piece in buffer
+                parts = re.split(rb"[\r\n]", buf)
+                buf = parts[-1]
+                for raw in parts[:-1]:
+                    text = _strip_ansi(raw.decode("utf-8", errors="replace")).strip()
+                    if not text:
+                        continue
+
+                    if "Downloading:" in text and "%" in text:
+                        m = re.search(r"(\d+\.?\d*)%", text)
+                        pct = float(m.group(1)) if m else 0
+                        await emit("step", {"step": "downloading", "message": f"Descargando audio... {pct:.0f}%", "progress": pct})
+
+                    elif "Post-processing audio" in text:
+                        await emit("step", {"step": "processing", "message": "Procesando y convirtiendo audio...", "progress": 100})
+
+                    elif "Post-processing done" in text:
+                        await emit("step", {"step": "processing", "message": "Conversión completada", "progress": 100})
+
+                    elif "Downloaded:" in text:
+                        m = re.search(r"Downloaded: (.+?) \(\d+s\)", text)
+                        if m:
+                            mix_info["title"] = m.group(1).strip()
+                        await emit("step", {"step": "processing", "message": "Audio descargado. Dividiendo en segmentos...", "progress": 100})
+
+                    elif "Splitting:" in text:
+                        m = re.search(r"Splitting: (\d+)/(\d+)", text)
+                        if m:
+                            done, total = int(m.group(1)), int(m.group(2))
+                            pct = done / total * 100
+                            await emit("step", {"step": "splitting", "message": f"Dividiendo audio en segmentos... {done}/{total}", "progress": pct})
+
+                    elif "Split audio into" in text:
+                        m = re.search(r"Split audio into (\d+) segments", text)
+                        if m:
+                            await emit("step", {"step": "splitting", "message": f"Audio dividido en {m.group(1)} segmentos. Iniciando fingerprinting...", "progress": 100})
+
+                    elif "Identifying segment at" in text:
+                        m = re.search(r"Identifying segment at (\d+)s", text)
+                        if m:
+                            await emit("step", {"step": "identifying", "message": f"Analizando segmento en {m.group(1)}s..."})
+
+                    elif "Added new track to matcher:" in text:
+                        m = re.search(r"Added new track to matcher: (.+?) \(Confidence", text)
+                        if m:
+                            await emit("step", {"step": "identifying", "message": f"Track detectado: {m.group(1)}"})
+
+                    elif "Identified" in text and "tracks" in text:
+                        m = re.search(r"Identified (\d+) tracks", text)
+                        if m:
+                            await emit("step", {"step": "done_identifying", "message": f"Tracklist extraído: {m.group(1)} tracks identificados"})
+
+                    elif "Saved JSON tracklist to:" in text:
+                        m = re.search(r"Saved JSON tracklist to: (.+)", text)
+                        if m:
+                            output_file = m.group(1).strip()
+
+    except asyncio.TimeoutError:
+        logger.error("tracklistify timed out after 45 minutes")
+        proc.kill()
+        await proc.wait()
+        await emit("error", {"message": "Timeout: el análisis tardó demasiado (>45 min). Prueba con un set más corto."})
+        return [], mix_info
+    except asyncio.CancelledError:
+        proc.kill()
+        await proc.wait()
+        raise
+
+    await proc.wait()
+
+    if proc.returncode != 0 or not output_file:
+        return [], mix_info
+
+    try:
+        data = json.loads(Path(output_file).read_text())
+        tracks = data.get("tracks", [])
+        if not mix_info.get("title"):
+            mix_info["title"] = data.get("mix_info", {}).get("title", "Unknown")
+        mix_info = await _enrich_metadata(url, mix_info)
+        return tracks, mix_info
+    except Exception as e:
+        logger.error(f"Failed to read tracklistify output: {e}")
+        return [], mix_info
+
+
+async def _enrich_metadata(url: str, mix_info: dict) -> dict:
+    """Fetch uploader name and title from yt-dlp."""
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            str(YTDLP_BIN), "--print", "%(uploader)s|||%(title)s", "--no-download", url,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        stdout, _ = await proc.communicate()
+        parts = stdout.decode().strip().split("|||")
+        if len(parts) == 2:
+            mix_info["uploader"] = parts[0].strip()
+            if not mix_info.get("title"):
+                mix_info["title"] = parts[1].strip()
+    except Exception as e:
+        logger.warning(f"yt-dlp metadata failed: {e}")
+    return mix_info

@@ -1,0 +1,34 @@
+services:
+  app:
+    build: .
+    container_name: tracklistify
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./downloads:/app/downloads
+      - ./data:/app/data
+    environment:
+      - SLSKD_URL=http://slskd:5030
+      - SLSKD_API_KEY=${SLSKD_API_KEY:-SLSK-KEY}
+      - DOWNLOAD_PATH=/app/downloads
+    depends_on:
+      - slskd
+    restart: unless-stopped
+
+  slskd:
+    image: slskd/slskd:latest
+    container_name: slskd
+    ports:
+      - "5030:5030"
+      - "50300:50300"
+    volumes:
+      - ./slskd/config:/app/config
+      - ./slskd/logs:/app/logs
+      - ./downloads:/app/downloads
+    environment:
+      - SLSKD_SLSK_USERNAME=${SLSK_USERNAME}
+      - SLSKD_SLSK_PASSWORD=${SLSK_PASSWORD}
+      - SLSKD_API_KEY=${SLSKD_API_KEY:-SLSK-KEY}
+      - SLSKD_DOWNLOADS_DIR=/app/downloads
+      - SLSKD_SHARED_DIR=/app/downloads
+    restart: unless-stopped
