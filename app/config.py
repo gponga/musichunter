@@ -7,7 +7,7 @@ CONFIG_FILE = Path(__file__).parent.parent / "data" / "config.json"
 
 # Docker / env var overrides (used as defaults when no config.json exists)
 _DEFAULT_SLSKD_URL = os.environ.get("SLSKD_URL", "http://localhost:5030")
-_DEFAULT_API_KEY = os.environ.get("SLSKD_API_KEY", "SLSK-2026arcandj")
+_DEFAULT_API_KEY = os.environ.get("SLSKD_API_KEY", "")
 _DEFAULT_DOWNLOAD_PATH = os.environ.get(
     "DOWNLOAD_PATH", str(Path.home() / "Music" / "Tracklistify")
 )
