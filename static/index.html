@@ -1641,7 +1641,7 @@ function showFolder(name, folder) {
   document.getElementById('session-name').textContent = name;
   document.getElementById('session-path').textContent = folder;
   const openBtn = document.getElementById('sess-open-btn');
-  if (openBtn) { openBtn.classList.add('show'); openBtn.onclick = () => fetch(`/api/open-folder?path=${encodeURIComponent(folder)}`); }
+  if (openBtn) { openBtn.classList.add('show'); openBtn.onclick = () => fetch(`http://localhost:8001/open?path=${encodeURIComponent(folder)}`); }
   pushLog(`Carpeta: ${name}`, 'io');
 }
 

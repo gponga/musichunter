@@ -32,7 +32,26 @@ if ! docker info > /dev/null 2>&1; then
     fi
 fi
 
-# ── 2. Levantar los contenedores ─────────────────────────────────────
+# ── 2. Helper local para abrir carpetas en Finder (Docker no puede) ──
+python3 - <<'PY' &
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+import subprocess
+
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = parse_qs(urlparse(self.path).query).get('path', [''])[0]
+        if path:
+            subprocess.Popen(['open', path])
+        self.send_response(200)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.end_headers()
+    def log_message(self, *a): pass
+
+HTTPServer(('127.0.0.1', 8001), H).serve_forever()
+PY
+
+# ── 3. Levantar los contenedores ─────────────────────────────────────
 cd "$APP_DIR" || { alert "No se encontró el proyecto en $APP_DIR"; exit 1; }
 docker compose up -d > /dev/null 2>&1
 notify "Servicios iniciados. Esperando al servidor…"
