@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import re
 import shutil
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any, Awaitable, Callable
 from .config import AppConfig
 from .slskd import SlskdClient
 from .utils import (
+    append_not_found_to_txt,
     clean_url,
     get_provider,
     make_folder_name,
@@ -49,6 +51,27 @@ async def run_pipeline(
     mode="tracklist_only" — URL → fingerprint → folder + txt (no download)
     mode="download_only"  — pasted tracklist text → Soulseek download
     """
+    from datetime import datetime as _dt
+
+    _log: list[str] = []
+    _folder: list[Path | None] = [None]
+    _real_emit = emit
+
+    async def emit(event_type: str, data: dict):
+        ts = _dt.now().strftime('%H:%M:%S')
+        msg = data.get('message', '')
+        if event_type in ('step', 'error') and msg:
+            _log.append(f"[{ts}]  {msg}")
+        if event_type == 'folder':
+            _folder[0] = Path(data['folder'])
+        if event_type == 'complete' and _folder[0]:
+            _log.append(f"[{ts}]  Completado — {data.get('done', 0)}/{data.get('total', 0)} descargados")
+            try:
+                (_folder[0] / 'session_log.txt').write_text('\n'.join(_log), encoding='utf-8')
+            except Exception as e:
+                logger.warning(f"Could not write session_log.txt: {e}")
+        await _real_emit(event_type, data)
+
     if url:
         url = clean_url(url)
 
@@ -106,41 +129,39 @@ async def run_pipeline(
 
 async def _download_tracks(tracks: list, session_folder: Path, config: AppConfig, emit: Emit):
     client = SlskdClient(config.slskd_url, config.slskd_api_key)
-    done_count = 0
+    results: list[bool] = [False] * len(tracks)
+    # Limit to 2 concurrent track searches to avoid slskd 429 rate-limiting
+    search_sem = asyncio.Semaphore(2)
 
-    for i, track in enumerate(tracks):
+    async def _process_track(i: int, track: dict):
         artist = track["artist"]
         song = track["song_name"]
-
         queries = _build_search_queries(artist, song)
         candidates = []
 
-        await emit("step", {
-            "step": "soulseek",
-            "message": f"[{i+1}/{len(tracks)}] Buscando: {artist} — {song}",
-        })
-
-        for q_idx, query in enumerate(queries):
-            await emit("track_status", {"index": i, "status": "searching", "query": query})
-            timeout = 60.0 if q_idx == 0 else 45.0
-            responses = await client.search(query, timeout=timeout)
-            candidates = client.best_candidates(
-                responses, config.format, config.quality, config.quality_fallback
-            )
-            if candidates:
-                break
+        async with search_sem:
+            # Max 2 queries per track: primary + one fallback.
+            # More queries = more Soulseek network traffic = higher ban risk.
+            for q_idx, query in enumerate(queries[:2]):
+                await emit("track_status", {"index": i, "status": "searching", "query": query})
+                timeout = 50.0 if q_idx == 0 else 35.0
+                responses = await client.search(query, timeout=timeout)
+                candidates = client.best_candidates(
+                    responses, config.format, config.quality, config.quality_fallback
+                )
+                if candidates:
+                    break
 
         if not candidates:
             await emit("track_status", {"index": i, "status": "not_found"})
-            continue
-
-        downloaded = False
-        for username, filename, size in candidates[:5]:
-            file_label = filename.replace("\\", "/").split("/")[-1]
             await emit("step", {
                 "step": "soulseek",
-                "message": f"[{i+1}/{len(tracks)}] Descargando: {file_label}",
+                "message": f"[{i+1}/{len(tracks)}] ✗ No encontrado: {artist} — {song}",
             })
+            return
+
+        for username, filename, size in candidates[:3]:
+            file_label = filename.replace("\\", "/").split("/")[-1]
             await emit("track_status", {
                 "index": i, "status": "downloading",
                 "user": username, "file": file_label,
@@ -157,7 +178,7 @@ async def _download_tracks(tracks: list, session_folder: Path, config: AppConfig
             if success:
                 dest_filename = make_track_filename(i + 1, artist, song, config.format)
                 moved = _move_downloaded_file(filename, session_folder, dest_filename)
-                done_count += 1
+                results[i] = True
                 await emit("step", {
                     "step": "soulseek",
                     "message": f"[{i+1}/{len(tracks)}] ✓ Descargado: {artist} — {song}",
@@ -165,20 +186,27 @@ async def _download_tracks(tracks: list, session_folder: Path, config: AppConfig
                 await emit("track_status", {
                     "index": i, "status": "done", "filename": dest_filename, "moved": moved,
                 })
-                downloaded = True
-                break
+                return
 
-        if not downloaded:
-            await emit("step", {
-                "step": "soulseek",
-                "message": f"[{i+1}/{len(tracks)}] ✗ No encontrado: {artist} — {song}",
-            })
-            await emit("track_status", {"index": i, "status": "not_found"})
+        await emit("track_status", {"index": i, "status": "not_found"})
+        await emit("step", {
+            "step": "soulseek",
+            "message": f"[{i+1}/{len(tracks)}] ✗ No encontrado: {artist} — {song}",
+        })
+
+    await asyncio.gather(*[_process_track(i, track) for i, track in enumerate(tracks)])
+
+    not_found_tracks = [
+        {"artist": tracks[i]["artist"], "song_name": tracks[i]["song_name"]}
+        for i, ok in enumerate(results) if not ok
+    ]
+    append_not_found_to_txt(session_folder, not_found_tracks)
 
     await emit("complete", {
         "folder": str(session_folder),
         "total": len(tracks),
-        "done": done_count,
+        "done": sum(results),
+        "not_found": not_found_tracks,
     })
 
 
@@ -245,11 +273,24 @@ async def _run_tracklistify(url: str, emit: Emit) -> tuple[list, dict]:
     mix_info: dict = {}
     cmd = [str(TRACKLISTIFY_BIN), url, "-f", "json", "-v"]
 
+    env = os.environ.copy()
+    # Use ACRCloud if credentials are present — much better coverage for electronic/DJ music.
+    # Falls back to Shazam (default) when no ACRCloud keys are set.
+    if env.get("TRACKLISTIFY_ACRCLOUD_ACCESS_KEY") and env.get("TRACKLISTIFY_ACRCLOUD_ACCESS_SECRET"):
+        env.setdefault("TRACKLISTIFY_PRIMARY_PROVIDER", "acrcloud")
+    # Raise the minimum confidence threshold — the 0.5% default accepts garbage matches.
+    # 60% means ACRCloud/Shazam is reasonably sure; below that it's usually a false positive.
+    env.setdefault("TRACKLISTIFY_MIN_CONFIDENCE", "0.60")
+    # Extend dedup window: same track identified within 60s → keep only the best match.
+    # Default 30s is too short when segments are 60s, causing duplicate entries.
+    env.setdefault("TRACKLISTIFY_TIME_THRESHOLD", "60")
+
     proc = await asyncio.create_subprocess_exec(
         *cmd,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
         cwd=str(PROJECT_ROOT),
+        env=env,
     )
 
     output_file = None

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import random
 import re
 from typing import Callable, Optional
 
@@ -43,50 +44,84 @@ class SlskdClient:
     def __init__(self, base_url: str, api_key: str):
         self.base_url = base_url.rstrip("/")
         self.headers = {"X-API-Key": api_key}
+        # Serialise all search POSTs: one at a time with human-like random delays
+        self._search_lock = asyncio.Lock()
+        self._last_search_t = 0.0
+        self._search_count = 0  # cooldown counter
 
     async def search(self, query: str, timeout: float = 60.0) -> list[dict]:
         """Search Soulseek and poll until the search completes (Queued→InProgress→Completed)."""
-        async with aiohttp.ClientSession(headers=self.headers) as session:
-            async with session.post(
-                f"{self.base_url}/api/v0/searches",
-                json={"searchText": query},
-            ) as resp:
-                if resp.status not in (200, 201):
-                    logger.warning(f"Search POST failed: {resp.status}")
-                    return []
-                data = await resp.json()
-                search_id = data["id"]
-
+        async with self._search_lock:
             loop = asyncio.get_event_loop()
-            deadline = loop.time() + timeout
 
-            while loop.time() < deadline:
-                await asyncio.sleep(3)
-                try:
-                    async with session.get(
-                        f"{self.base_url}/api/v0/searches/{search_id}",
-                    ) as resp:
-                        if resp.status != 200:
-                            continue
-                        state_data = await resp.json()
-                except Exception:
-                    continue
+            # Every 5 searches take a 25-35s cooldown — avoids bot-detection on Soulseek
+            self._search_count += 1
+            if self._search_count % 5 == 0:
+                cooldown = random.uniform(25, 35)
+                logger.info(f"Cooldown tras {self._search_count} búsquedas: {cooldown:.0f}s")
+                await asyncio.sleep(cooldown)
 
-                state = state_data.get("state", "")
-                logger.debug(
-                    f"Search '{query}': state={state} "
-                    f"responses={state_data.get('responseCount', 0)} "
-                    f"files={state_data.get('fileCount', 0)}"
-                )
-                if state not in ("Queued", "InProgress"):
-                    break
+            # Random human-like delay between requests (6–14s)
+            gap = random.uniform(6, 14) - (loop.time() - self._last_search_t)
+            if gap > 0:
+                await asyncio.sleep(gap)
 
-            async with session.get(
-                f"{self.base_url}/api/v0/searches/{search_id}/responses",
-            ) as resp:
-                if resp.status != 200:
+            async with aiohttp.ClientSession(headers=self.headers) as session:
+                search_id = None
+                for attempt in range(5):
+                    try:
+                        async with session.post(
+                            f"{self.base_url}/api/v0/searches",
+                            json={"searchText": query},
+                        ) as resp:
+                            if resp.status == 429:
+                                wait = 5 * (attempt + 1)
+                                logger.warning(f"Search rate-limited (429), retrying in {wait}s…")
+                                await asyncio.sleep(wait)
+                                continue
+                            if resp.status not in (200, 201):
+                                logger.warning(f"Search POST failed: {resp.status}")
+                                return []
+                            data = await resp.json()
+                            search_id = data["id"]
+                            self._last_search_t = loop.time()
+                            break
+                    except Exception as e:
+                        logger.warning(f"Search POST exception: {e}")
+                        return []
+
+                if not search_id:
                     return []
-                return await resp.json()
+
+                deadline = loop.time() + timeout
+
+                while loop.time() < deadline:
+                    await asyncio.sleep(3)
+                    try:
+                        async with session.get(
+                            f"{self.base_url}/api/v0/searches/{search_id}",
+                        ) as resp:
+                            if resp.status != 200:
+                                continue
+                            state_data = await resp.json()
+                    except Exception:
+                        continue
+
+                    state = state_data.get("state", "")
+                    logger.debug(
+                        f"Search '{query}': state={state} "
+                        f"responses={state_data.get('responseCount', 0)} "
+                        f"files={state_data.get('fileCount', 0)}"
+                    )
+                    if state not in ("Queued", "InProgress"):
+                        break
+
+                async with session.get(
+                    f"{self.base_url}/api/v0/searches/{search_id}/responses",
+                ) as resp:
+                    if resp.status != 200:
+                        return []
+                    return await resp.json()
 
     def best_candidates(
         self, responses: list, fmt: str, quality: int, fallback: bool
@@ -113,6 +148,10 @@ class SlskdClient:
                         primary.append((username, filename, size, escore, 999))
                     elif bitrate >= (quality - 4):
                         primary.append((username, filename, size, escore, bitrate))
+                    elif bitrate == 0:
+                        # Unknown bitrate — slskd doesn't always report it.
+                        # Accept as last-resort rather than silently reject.
+                        secondary.append((username, filename, size, escore, 0))
                     elif fallback and bitrate >= 128:
                         secondary.append((username, filename, size, escore, bitrate))
                 # flac → mp3 fallback

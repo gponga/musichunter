@@ -1,0 +1,50 @@
+#!/bin/bash
+APP_DIR="$HOME/Playground/musicHunter"
+PORT=8000
+
+# Asegurar que docker está en el PATH (varía según instalación)
+export PATH="/usr/local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
+
+notify() {
+    osascript -e "display notification \"$1\" with title \"musicHunter\""
+}
+
+alert() {
+    osascript -e "display alert \"musicHunter\" message \"$1\""
+}
+
+# ── 1. Arrancar Docker Desktop si el daemon no responde ──────────────
+if ! docker info > /dev/null 2>&1; then
+    notify "Arrancando Docker Desktop…"
+    open -a "Docker Desktop"
+
+    # Esperar hasta 3 minutos (60 × 3s)
+    for i in $(seq 1 60); do
+        sleep 3
+        if docker info > /dev/null 2>&1; then
+            break
+        fi
+    done
+
+    if ! docker info > /dev/null 2>&1; then
+        alert "Docker Desktop está arrancando. Espera 30 segundos y vuelve a abrir musicHunter."
+        exit 1
+    fi
+fi
+
+# ── 2. Levantar los contenedores ─────────────────────────────────────
+cd "$APP_DIR" || { alert "No se encontró el proyecto en $APP_DIR"; exit 1; }
+docker compose up -d > /dev/null 2>&1
+notify "Servicios iniciados. Esperando al servidor…"
+
+# ── 3. Esperar a que la app responda (máx 60s) ───────────────────────
+for i in $(seq 1 60); do
+    if curl -sf "http://localhost:$PORT" > /dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+
+# ── 4. Abrir en el navegador ─────────────────────────────────────────
+open "http://localhost:$PORT"
+notify "musicHunter listo en localhost:$PORT"

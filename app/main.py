@@ -17,7 +17,7 @@ from .pipeline import run_pipeline
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Tracklistify")
+app = FastAPI(title="musicHunter")
 
 STATIC_DIR = Path(__file__).parent.parent / "static"
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -34,6 +34,20 @@ async def index():
 @app.get("/api/config")
 async def get_config():
     return AppConfig.load().to_dict()
+
+
+@app.get("/api/open-folder")
+async def open_folder(path: str):
+    """Open a local folder in the system file manager."""
+    import subprocess, sys
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+        return {"ok": True}
+    except Exception as e:
+        raise HTTPException(500, str(e))
 
 
 @app.get("/api/pick-folder")
@@ -59,6 +73,27 @@ async def config_status():
         "has_credentials": bool(config.slsk_username and config.slsk_password),
         "has_download_path": bool(config.download_path),
     }
+
+
+@app.get("/api/status")
+async def slskd_status():
+    config = AppConfig.load()
+    connected = False
+    try:
+        import aiohttp
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                f"{config.slskd_url}/api/v0/application",
+                headers={"X-API-Key": config.slskd_api_key},
+                timeout=aiohttp.ClientTimeout(total=3),
+            ) as resp:
+                if resp.status == 200:
+                    data = await resp.json()
+                    state = data.get("server", {}).get("state", "")
+                    connected = "Connected" in state or state == "Connected"
+    except Exception:
+        pass
+    return {"connected": connected}
 
 
 class ConfigUpdate(BaseModel):

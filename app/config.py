@@ -9,7 +9,7 @@ CONFIG_FILE = Path(__file__).parent.parent / "data" / "config.json"
 _DEFAULT_SLSKD_URL = os.environ.get("SLSKD_URL", "http://localhost:5030")
 _DEFAULT_API_KEY = os.environ.get("SLSKD_API_KEY", "")
 _DEFAULT_DOWNLOAD_PATH = os.environ.get(
-    "DOWNLOAD_PATH", str(Path.home() / "Music" / "Tracklistify")
+    "DOWNLOAD_PATH", str(Path.home() / "Music" / "musicHunter")
 )
 
 
@@ -30,10 +30,19 @@ class AppConfig:
             try:
                 data = json.loads(CONFIG_FILE.read_text())
                 valid = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
-                return cls(**valid)
+                cfg = cls(**valid)
             except Exception:
-                pass
-        return cls()
+                cfg = cls()
+        else:
+            cfg = cls()
+        # Infrastructure URLs must come from env vars, not persisted config
+        env_url = os.environ.get("SLSKD_URL")
+        if env_url:
+            cfg.slskd_url = env_url
+        env_key = os.environ.get("SLSKD_API_KEY")
+        if env_key:
+            cfg.slskd_api_key = env_key
+        return cfg
 
     def save(self):
         CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)

@@ -1,16 +1,22 @@
 services:
   app:
     build: .
-    container_name: tracklistify
+    container_name: musichunter
     ports:
       - "8000:8000"
     volumes:
       - ./downloads:/app/downloads
       - ./data:/app/data
+      - ./static:/app/static
+      - /Users/gabiponga/Soulseek Downloads:/Users/gabiponga/Soulseek Downloads
     environment:
       - SLSKD_URL=http://slskd:5030
       - SLSKD_API_KEY=${SLSKD_API_KEY:-SLSK-KEY}
       - DOWNLOAD_PATH=/app/downloads
+      # Fingerprinting: ajustado para electrónica (menos falsos positivos)
+      - TRACKLISTIFY_SEGMENT_LENGTH=120
+      - TRACKLISTIFY_MIN_CONFIDENCE=0.75
+      - TRACKLISTIFY_TIME_THRESHOLD=100
     depends_on:
       - slskd
     restart: unless-stopped

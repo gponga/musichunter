@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.2.0] - 2026-08-14
+
+### ✨ Novedades
+- **Mac .app launcher** (`musicHunter.app`) — abre la app con doble clic desde Finder o Applications, arranca Docker automáticamente si no está corriendo
+- **Rediseño UI completo** con identidad de marca musicHunter: tres paneles, vinilo CSS animado, tipografía Bebas Neue + Manrope, acento verde
+- **Assets estáticos** (`static/assets/`) — logo mark y recursos de marca
+
+### 🐛 Correcciones críticas
+- **Fix ERR_EMPTY_RESPONSE tras reinicio de Docker** — uvicorn estaba enlazado a `127.0.0.1` (solo loopback), inaccesible desde el host. Corregido a `0.0.0.0` en `run.py`
+- **Fix fingerprinting roto** — `TRACKLISTIFY_MIN_CONFIDENCE` usaba escala 0-100 en lugar de 0.0-1.0. El valor `75` hacía crashear tracklistify en el arranque, devolviendo siempre "Unknown - Unknown Session". Corregido a `0.75` en `docker-compose.yml` y `0.60` como fallback en `pipeline.py`
+- **Fix archivos atrapados en el contenedor** — `download_path` personalizado fuera de `./downloads` no estaba montado. Añadido bind mount de `/Users/gabiponga/Soulseek Downloads` en `docker-compose.yml`
+
+### 🔧 Mejoras
+- Fingerprinting ajustado para electrónica: segmentos de 120s (`TRACKLISTIFY_SEGMENT_LENGTH=120`), ventana de deduplicación de 100s (`TRACKLISTIFY_TIME_THRESHOLD=100`)
+- Renombrado proyecto de Tracklistify → musicHunter en todo el codebase (contenedor, título FastAPI, paths de config)
+- `session_log.txt` escrito automáticamente en cada carpeta de sesión al completar
+- Ruta de descarga por defecto: `~/Music/musicHunter`
+- Límite de búsquedas paralelas en Soulseek reducido a `Semaphore(2)` para evitar rate-limiting 429
+
+### 📋 Estado del proyecto
+Pipeline completo verificado end-to-end. El fix de `MIN_CONFIDENCE` resolvió el bug principal que impedía el fingerprinting en URLs de YouTube. El Mac .app launcher está en `/Applications/musicHunter.app` y en `~/Playground/musicHunter/musicHunter.app`. Pendiente: instalador multi-plataforma (Mac .dmg + Windows .exe) y opción VPS para uso compartido con compañeros.
+
+### 🏁 Punto de retomada
+> **Stack:** FastAPI + uvicorn (Python 3.13, `0.0.0.0:8000`) + slskd (Docker) + tracklistify + yt-dlp + ffmpeg. **Archivos clave:** `app/pipeline.py` (orquestación + env vars fingerprinting), `app/slskd.py` (búsqueda/descarga Soulseek), `docker-compose.yml` (bind mounts + env vars). **Próximos pasos:** (1) instalador Mac .dmg / Windows .exe sin Docker, (2) VPS para uso compartido.
+
+---
+
 ## [0.1.0] - 2026-06-19
 
 ### ✨ Novedades

@@ -113,3 +113,19 @@ def write_tracklist_txt(folder: Path, url: str, tracks: list, mix_title: str = "
         lines.append(f"{t['time_in_mix']}  {t['artist']} - {t['song_name']}")
 
     (folder / "tracklist.txt").write_text("\n".join(lines), encoding="utf-8")
+
+
+def append_not_found_to_txt(folder: Path, not_found: list[dict]) -> None:
+    if not not_found:
+        return
+    txt_path = folder / "tracklist.txt"
+    section = [
+        "",
+        "",
+        "NO ENCONTRADOS EN SOULSEEK",
+        "─" * 50,
+    ]
+    for t in not_found:
+        section.append(f"  {t['artist']} - {t['song_name']}")
+    current = txt_path.read_text(encoding="utf-8") if txt_path.exists() else ""
+    txt_path.write_text(current + "\n".join(section), encoding="utf-8")
