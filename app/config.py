@@ -3,7 +3,15 @@ import os
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
-CONFIG_FILE = Path(__file__).parent.parent / "data" / "config.json"
+
+def _data_dir() -> Path:
+    """Directorio de datos: env var (bundle) → ./data (desarrollo)."""
+    if env := os.environ.get("MUSICHUNTER_DATA_DIR"):
+        return Path(env)
+    return Path(__file__).parent.parent / "data"
+
+
+CONFIG_FILE = _data_dir() / "config.json"
 
 # Docker / env var overrides (used as defaults when no config.json exists)
 _DEFAULT_SLSKD_URL = os.environ.get("SLSKD_URL", "http://localhost:5030")
@@ -29,24 +37,26 @@ class AppConfig:
         if CONFIG_FILE.exists():
             try:
                 data = json.loads(CONFIG_FILE.read_text())
+                # slskd_url nunca se lee del disco: es infraestructura, no config de usuario
+                data.pop("slskd_url", None)
                 valid = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
                 cfg = cls(**valid)
             except Exception:
                 cfg = cls()
         else:
             cfg = cls()
-        # Infrastructure URLs must come from env vars, not persisted config
-        env_url = os.environ.get("SLSKD_URL")
-        if env_url:
+        # Env var override (modo Docker o test)
+        if env_url := os.environ.get("SLSKD_URL"):
             cfg.slskd_url = env_url
-        env_key = os.environ.get("SLSKD_API_KEY")
-        if env_key:
+        if env_key := os.environ.get("SLSKD_API_KEY"):
             cfg.slskd_api_key = env_key
         return cfg
 
     def save(self):
         CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
-        CONFIG_FILE.write_text(json.dumps(asdict(self), indent=2))
+        data = asdict(self)
+        data.pop("slskd_url", None)  # nunca persistir URLs de infraestructura
+        CONFIG_FILE.write_text(json.dumps(data, indent=2))
 
     def to_dict(self) -> dict:
         d = asdict(self)

@@ -1,8 +1,8 @@
 import asyncio
 import json
 import logging
-import re
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncGenerator
 
@@ -13,14 +13,27 @@ from pydantic import BaseModel
 
 from .config import AppConfig
 from .pipeline import run_pipeline
+from . import slskd_manager
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="musicHunter")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    config = AppConfig.load()
+    if config.slsk_username and config.slsk_password:
+        await slskd_manager.start(
+            config.slsk_username, config.slsk_password,
+            config.slskd_api_key, config.download_path,
+        )
+    yield
+    await slskd_manager.stop()
+
+
+app = FastAPI(title="musicHunter", lifespan=lifespan)
 
 STATIC_DIR = Path(__file__).parent.parent / "static"
-PROJECT_ROOT = Path(__file__).parent.parent
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 _jobs: dict[str, dict] = {}  # {job_id: {"queue": Queue, "task": Task}}
@@ -131,22 +144,12 @@ async def update_config(body: ConfigUpdate):
 
 
 async def _restart_slskd(config: AppConfig):
-    """Update .env with new Soulseek credentials and restart slskd."""
-    env_path = PROJECT_ROOT / ".env"
+    """Reinicia slskd con las nuevas credenciales."""
     try:
-        content = env_path.read_text()
-        content = re.sub(r"^SLSK_USERNAME=.*$", f"SLSK_USERNAME={config.slsk_username}", content, flags=re.MULTILINE)
-        content = re.sub(r"^SLSK_PASSWORD=.*$", f"SLSK_PASSWORD={config.slsk_password}", content, flags=re.MULTILINE)
-        env_path.write_text(content)
-
-        proc = await asyncio.create_subprocess_exec(
-            "docker", "compose", "up", "-d", "--force-recreate",
-            cwd=str(PROJECT_ROOT),
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.DEVNULL,
+        await slskd_manager.restart(
+            config.slsk_username, config.slsk_password,
+            config.slskd_api_key, config.download_path,
         )
-        await proc.wait()
-        logger.info("slskd restarted with new credentials")
     except Exception as e:
         logger.error(f"Failed to restart slskd: {e}")
 

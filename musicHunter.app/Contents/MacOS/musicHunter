@@ -2,9 +2,6 @@
 APP_DIR="$HOME/Playground/musicHunter"
 PORT=8000
 
-# Asegurar que docker está en el PATH (varía según instalación)
-export PATH="/usr/local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
-
 notify() {
     osascript -e "display notification \"$1\" with title \"musicHunter\""
 }
@@ -13,57 +10,30 @@ alert() {
     osascript -e "display alert \"musicHunter\" message \"$1\""
 }
 
-# ── 1. Arrancar Docker Desktop si el daemon no responde ──────────────
-if ! docker info > /dev/null 2>&1; then
-    notify "Arrancando Docker Desktop…"
-    open -a "Docker Desktop"
-
-    # Esperar hasta 3 minutos (60 × 3s)
-    for i in $(seq 1 60); do
-        sleep 3
-        if docker info > /dev/null 2>&1; then
-            break
-        fi
-    done
-
-    if ! docker info > /dev/null 2>&1; then
-        alert "Docker Desktop está arrancando. Espera 30 segundos y vuelve a abrir musicHunter."
-        exit 1
-    fi
-fi
-
-# ── 2. Helper local para abrir carpetas en Finder (Docker no puede) ──
-python3 - <<'PY' &
-from http.server import HTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
-import subprocess
-
-class H(BaseHTTPRequestHandler):
-    def do_GET(self):
-        path = parse_qs(urlparse(self.path).query).get('path', [''])[0]
-        if path:
-            subprocess.Popen(['open', path])
-        self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.end_headers()
-    def log_message(self, *a): pass
-
-HTTPServer(('127.0.0.1', 8001), H).serve_forever()
-PY
-
-# ── 3. Levantar los contenedores ─────────────────────────────────────
 cd "$APP_DIR" || { alert "No se encontró el proyecto en $APP_DIR"; exit 1; }
-docker compose up -d > /dev/null 2>&1
-notify "Servicios iniciados. Esperando al servidor…"
 
-# ── 3. Esperar a que la app responda (máx 60s) ───────────────────────
-for i in $(seq 1 60); do
+# ── 1. Iniciar el servidor Python ─────────────────────────────────────
+"$APP_DIR/.venv/bin/python" run.py &
+SERVER_PID=$!
+notify "Iniciando musicHunter…"
+
+# ── 2. Esperar a que responda (máx 30s) ───────────────────────────────
+for i in $(seq 1 30); do
     if curl -sf "http://localhost:$PORT" > /dev/null 2>&1; then
         break
     fi
     sleep 1
 done
 
-# ── 4. Abrir en el navegador ─────────────────────────────────────────
+if ! curl -sf "http://localhost:$PORT" > /dev/null 2>&1; then
+    alert "musicHunter no pudo arrancar. Revisa que el proyecto está en $APP_DIR"
+    kill $SERVER_PID 2>/dev/null
+    exit 1
+fi
+
+# ── 3. Abrir en el navegador ──────────────────────────────────────────
 open "http://localhost:$PORT"
 notify "musicHunter listo en localhost:$PORT"
+
+# Mantener el proceso vivo hasta que se cierre la ventana
+wait $SERVER_PID
