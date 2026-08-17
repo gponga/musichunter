@@ -4,6 +4,7 @@ import logging
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
@@ -24,14 +25,33 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).parent.parent
 DOWNLOADS_DIR = PROJECT_ROOT / "downloads"
 
-def _find_bin(name: str) -> Path:
-    """Find binary: prefer system PATH (Docker), fall back to local .venv."""
-    found = shutil.which(name)
-    if found:
-        return Path(found)
-    return PROJECT_ROOT / ".venv" / "bin" / name
 
-TRACKLISTIFY_BIN = _find_bin("tracklistify")
+def _find_bin(name: str) -> Path:
+    """Find binary: env override → bundled bin/ → .venv → system PATH."""
+    if env := os.environ.get(f"MUSICHUNTER_{name.upper().replace('-','_')}_BIN"):
+        return Path(env)
+    for candidate in [
+        PROJECT_ROOT / "bin" / name,
+        PROJECT_ROOT / ".venv" / "bin" / name,
+    ]:
+        if candidate.exists():
+            return candidate
+    found = shutil.which(name)
+    return Path(found) if found else PROJECT_ROOT / ".venv" / "bin" / name
+
+
+def _venv_python() -> Path:
+    """Devuelve el Python del venv (sin depender del shebang de los scripts)."""
+    for candidate in [
+        PROJECT_ROOT / ".venv" / "bin" / "python3",
+        PROJECT_ROOT / ".venv" / "bin" / "python",
+        Path(sys.executable),  # Python actual del proceso (bundle)
+    ]:
+        if candidate.exists():
+            return candidate
+    return Path(sys.executable)
+
+
 YTDLP_BIN = _find_bin("yt-dlp")
 
 
@@ -271,7 +291,12 @@ def _build_search_queries(artist: str, title: str) -> list[str]:
 
 async def _run_tracklistify(url: str, emit: Emit) -> tuple[list, dict]:
     mix_info: dict = {}
-    cmd = [str(TRACKLISTIFY_BIN), url, "-f", "json", "-v"]
+    # Llamamos al Python del venv directamente para evitar dependencia
+    # del shebang hardcodeado en el script tracklistify (se rompe al renombrar carpeta)
+    python = _venv_python()
+    cmd = [str(python), "-c",
+           "from tracklistify.cli import cli; import sys; sys.exit(cli())",
+           url, "-f", "json", "-v"]
 
     env = os.environ.copy()
     # Use ACRCloud if credentials are present — much better coverage for electronic/DJ music.
@@ -392,8 +417,9 @@ async def _run_tracklistify(url: str, emit: Emit) -> tuple[list, dict]:
 async def _enrich_metadata(url: str, mix_info: dict) -> dict:
     """Fetch uploader name and title from yt-dlp."""
     try:
+        python = _venv_python()
         proc = await asyncio.create_subprocess_exec(
-            str(YTDLP_BIN), "--print", "%(uploader)s|||%(title)s", "--no-download", url,
+            str(python), "-m", "yt_dlp", "--print", "%(uploader)s|||%(title)s", "--no-download", url,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
         )
