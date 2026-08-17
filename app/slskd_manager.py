@@ -53,17 +53,19 @@ async def start(username: str, password: str, api_key: str, downloads_dir: str):
     env.update({
         "SLSKD_SLSK_USERNAME": username,
         "SLSKD_SLSK_PASSWORD": password,
-        "SLSKD_API_KEY": api_key,
         "SLSKD_DOWNLOADS_DIR": downloads_dir,
         "SLSKD_SHARED_DIR": downloads_dir,
         "SLSKD_APP_DIR": str(data_dir),
         "SLSKD_HTTP_LISTEN_PORT": "5030",
         "SLSKD_NO_HTTPS": "true",
-        "SLSKD_NO_AUTH": "false",
     })
 
+    # No existe env var SLSKD_API_KEY en esta versión de slskd (verificado con
+    # --envars). La API de slskd solo se expone en localhost para esta app
+    # desktop, así que desactivamos auth con --no-auth en vez de generar
+    # un slskd.yml con la sección web.authentication.api_keys.
     _proc = await asyncio.create_subprocess_exec(
-        str(slskd_bin),
+        str(slskd_bin), "--no-auth",
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL,
         env=env,
