@@ -167,6 +167,8 @@ class SlskdClient:
     async def _queue_download(
         self, username: str, filename: str, size: int
     ) -> Optional[str]:
+        # POST devuelve 201 con body vacío (esta versión de slskd no incluye
+        # el id encolado en la respuesta) — hay que sacarlo del listado del usuario.
         async with aiohttp.ClientSession(headers=self.headers) as session:
             async with session.post(
                 f"{self.base_url}/api/v0/transfers/downloads/{username}",
@@ -174,9 +176,18 @@ class SlskdClient:
             ) as resp:
                 if resp.status != 201:
                     return None
+
+            async with session.get(
+                f"{self.base_url}/api/v0/transfers/downloads/{username}",
+            ) as resp:
+                if resp.status != 200:
+                    return None
                 data = await resp.json()
-                enqueued = data.get("enqueued", [])
-                return enqueued[0]["id"] if enqueued else None
+                for directory in data.get("directories", []):
+                    for f in directory.get("files", []):
+                        if f.get("filename") == filename:
+                            return f.get("id")
+                return None
 
     async def _poll_transfer(
         self,
@@ -201,7 +212,7 @@ class SlskdClient:
                 except Exception:
                     continue
 
-                state = t.get("stateDescription", "")
+                state = t.get("state", "")
                 pct = t.get("percentComplete", 0)
                 speed = t.get("averageSpeed", 0)
 
