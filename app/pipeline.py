@@ -17,13 +17,14 @@ from .utils import (
     make_folder_name,
     make_track_filename,
     parse_tracklist_text,
+    sanitize,
+    shorten_title,
     write_tracklist_txt,
 )
 
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).parent.parent
-DOWNLOADS_DIR = PROJECT_ROOT / "downloads"
 
 
 def _find_bin(name: str) -> Path:
@@ -53,6 +54,7 @@ def _venv_python() -> Path:
 
 
 YTDLP_BIN = _find_bin("yt-dlp")
+FFMPEG_BIN = _find_bin("ffmpeg")
 
 
 Emit = Callable[[str, dict], Awaitable[None]]
@@ -65,11 +67,13 @@ async def run_pipeline(
     url: str | None = None,
     tracklist_text: str | None = None,
     session_name: str | None = None,
+    use_youtube: bool = False,
 ):
     """
     mode="full"           — URL → fingerprint → Soulseek download
     mode="tracklist_only" — URL → fingerprint → folder + txt (no download)
     mode="download_only"  — pasted tracklist text → Soulseek download
+    mode="spotify"        — URL de playlist/álbum/track de Spotify → metadata (spotdl) → Soulseek download
     """
     from datetime import datetime as _dt
 
@@ -113,7 +117,29 @@ async def run_pipeline(
         write_tracklist_txt(session_folder, url or "", tracks, title)
         await emit("folder", {"folder": str(session_folder), "name": folder_name})
         await emit("tracklist", {"tracks": tracks, "mix_info": {"title": title}})
-        await _download_tracks(tracks, session_folder, config, emit)
+        await _download_tracks(tracks, session_folder, config, emit, use_youtube)
+        return
+
+    # ── Mode: spotify (playlist/álbum/track vía spotdl, solo metadata) ─
+    if mode == "spotify":
+        if not url:
+            await emit("error", {"message": "Se requiere una URL."})
+            return
+
+        tracks, mix_info = await _run_spotdl(url, emit)
+        if not tracks:
+            return  # _run_spotdl ya emitió el error
+
+        title = mix_info.get("title", "Unknown Playlist")
+        # ponytail: spotdl no expone el dueño real de la playlist en su JSON de salida
+        # (solo list_name); "uploader" queda como fallback genérico hasta que haya una fuente real.
+        folder_name = f"[Spotify]{shorten_title(sanitize(title))}-{sanitize(mix_info.get('uploader', 'Spotify'))}"
+        session_folder = Path(config.download_path) / folder_name
+        session_folder.mkdir(parents=True, exist_ok=True)
+        write_tracklist_txt(session_folder, url, tracks, title)
+        await emit("folder", {"folder": str(session_folder), "name": folder_name})
+        await emit("tracklist", {"tracks": tracks, "mix_info": mix_info})
+        await _download_tracks(tracks, session_folder, config, emit, use_youtube)
         return
 
     # ── Modes: full / tracklist_only — need URL fingerprint ──────────
@@ -144,11 +170,15 @@ async def run_pipeline(
         return
 
     # ── mode == "full": download from Soulseek ────────────────────────
-    await _download_tracks(tracks, session_folder, config, emit)
+    await _download_tracks(tracks, session_folder, config, emit, use_youtube)
 
 
-async def _download_tracks(tracks: list, session_folder: Path, config: AppConfig, emit: Emit):
-    client = SlskdClient(config.slskd_url, config.slskd_api_key)
+async def _download_tracks(
+    tracks: list, session_folder: Path, config: AppConfig, emit: Emit,
+    use_youtube: bool = False,
+):
+    # ponytail: no instanciar el cliente de Soulseek si el job es 100% YouTube
+    client = None if use_youtube else SlskdClient(config.slskd_url, config.slskd_api_key)
     results: list[bool] = [False] * len(tracks)
     # Limit to 2 concurrent track searches to avoid slskd 429 rate-limiting
     search_sem = asyncio.Semaphore(2)
@@ -156,6 +186,27 @@ async def _download_tracks(tracks: list, session_folder: Path, config: AppConfig
     async def _process_track(i: int, track: dict):
         artist = track["artist"]
         song = track["song_name"]
+
+        if use_youtube:
+            dest_filename = make_track_filename(i + 1, artist, song, config.format)
+            await emit("track_status", {"index": i, "status": "searching", "query": f"{artist} {song}"})
+            ok = await _download_from_youtube(
+                artist, song, session_folder, dest_filename, config, emit, i, len(tracks)
+            )
+            if ok:
+                results[i] = True
+                await emit("track_status", {
+                    "index": i, "status": "done", "filename": dest_filename,
+                    "moved": True, "source": "youtube",
+                })
+            else:
+                await emit("track_status", {"index": i, "status": "not_found"})
+                await emit("step", {
+                    "step": "youtube",
+                    "message": f"[{i+1}/{len(tracks)}] ✗ No encontrado: {artist} — {song}",
+                })
+            return
+
         queries = _build_search_queries(artist, song)
         candidates = []
 
@@ -197,7 +248,7 @@ async def _download_tracks(tracks: list, session_folder: Path, config: AppConfig
             success = await client.download_track(username, filename, size, on_progress)
             if success:
                 dest_filename = make_track_filename(i + 1, artist, song, config.format)
-                moved = _move_downloaded_file(filename, session_folder, dest_filename)
+                moved = _move_downloaded_file(filename, session_folder, dest_filename, config.download_path)
                 results[i] = True
                 await emit("step", {
                     "step": "soulseek",
@@ -205,6 +256,7 @@ async def _download_tracks(tracks: list, session_folder: Path, config: AppConfig
                 })
                 await emit("track_status", {
                     "index": i, "status": "done", "filename": dest_filename, "moved": moved,
+                    "source": "soulseek",
                 })
                 return
 
@@ -230,9 +282,9 @@ async def _download_tracks(tracks: list, session_folder: Path, config: AppConfig
     })
 
 
-def _move_downloaded_file(remote_path: str, dest_folder: Path, dest_filename: str) -> bool:
+def _move_downloaded_file(remote_path: str, dest_folder: Path, dest_filename: str, downloads_dir: str) -> bool:
     basename = remote_path.replace("\\", "/").split("/")[-1]
-    matches = list(DOWNLOADS_DIR.rglob(basename))
+    matches = list(Path(downloads_dir).rglob(basename))
     if not matches:
         return False
 
@@ -432,3 +484,123 @@ async def _enrich_metadata(url: str, mix_info: dict) -> dict:
     except Exception as e:
         logger.warning(f"yt-dlp metadata failed: {e}")
     return mix_info
+
+
+def _spotdl_error_reason(output: str) -> str:
+    """Best-effort short reason from spotdl's raw output for the user-facing error."""
+    low = output.lower()
+    if "429" in low or "rate" in low and "limit" in low:
+        return "límite de peticiones de Spotify alcanzado (credenciales compartidas de spotdl). Probá de nuevo en unos minutos."
+    if "private" in low:
+        return "la playlist es privada o requiere login."
+    if "invalid" in low and ("token" in low or "client" in low):
+        return "credenciales de Spotify inválidas o expiradas."
+    if "404" in low or "not found" in low:
+        return "no se encontró la playlist/álbum/track (¿URL correcta?)."
+    # Fallback: last non-empty output line, trimmed.
+    for line in reversed(output.strip().splitlines()):
+        line = line.strip()
+        if line:
+            return line[:200]
+    return "razón desconocida (ver logs del servidor)."
+
+
+async def _run_spotdl(url: str, emit: Emit) -> tuple[list, dict]:
+    """Obtiene el tracklist de una playlist/álbum/track de Spotify vía spotdl (solo metadata, no descarga audio)."""
+    import tempfile
+
+    await emit("step", {"step": "downloading", "message": "Consultando Spotify...", "progress": 0})
+
+    python = _venv_python()
+    with tempfile.NamedTemporaryFile(suffix=".spotdl", delete=False) as tmp:
+        save_file = tmp.name
+
+    cmd = [str(python), "-m", "spotdl", "save", url, "--save-file", save_file, "--ffmpeg", str(FFMPEG_BIN)]
+
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+            cwd=str(PROJECT_ROOT),
+        )
+        async with asyncio.timeout(120):
+            stdout, _ = await proc.communicate()
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.wait()
+        await emit("error", {"message": "Timeout consultando Spotify (>2 min)."})
+        return [], {}
+    except Exception as e:
+        await emit("error", {"message": f"Error ejecutando spotdl: {e}"})
+        return [], {}
+
+    if proc.returncode != 0 or not Path(save_file).exists():
+        output = stdout.decode(errors="replace")
+        logger.error(f"spotdl save failed (exit={proc.returncode}): {output}")
+        await emit("error", {"message": f"No se pudo obtener el tracklist de Spotify: {_spotdl_error_reason(output)}"})
+        return [], {}
+
+    try:
+        songs = json.loads(Path(save_file).read_text())
+    except Exception as e:
+        await emit("error", {"message": f"Error leyendo metadata de Spotify: {e}"})
+        return [], {}
+    finally:
+        Path(save_file).unlink(missing_ok=True)
+
+    if not songs:
+        await emit("error", {"message": "La playlist/álbum de Spotify no tiene canciones."})
+        return [], {}
+
+    tracks = [
+        {
+            "artist": ", ".join(s.get("artists", [])) or "Unknown",
+            "song_name": s.get("name", "Unknown"),
+            "time_in_mix": "00:00:00",
+        }
+        for s in songs
+    ]
+    mix_info = {"title": songs[0].get("list_name") or songs[0].get("name", "Spotify"), "uploader": "Spotify"}
+
+    await emit("step", {"step": "done_identifying", "message": f"Tracklist obtenido: {len(tracks)} tracks"})
+    return tracks, mix_info
+
+
+async def _download_from_youtube(
+    artist: str, song: str, dest_folder: Path, dest_filename: str,
+    config: AppConfig, emit: Emit, index: int, total: int,
+) -> bool:
+    """Busca y descarga el track en YouTube vía yt-dlp.
+    No es 320kbps garantizado: usa --audio-quality 0 (mejor esfuerzo real del extractor)."""
+    python = _venv_python()
+    dest_path = dest_folder / dest_filename
+    cmd = [
+        str(python), "-m", "yt_dlp", f"ytsearch1:{artist} {song}",
+        "-x", "--audio-format", config.format, "--audio-quality", "0",
+        "-o", str(dest_path),
+    ]
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        await asyncio.wait_for(proc.wait(), timeout=90)
+    except (asyncio.TimeoutError, Exception) as e:
+        try:
+            proc.kill()
+            await proc.wait()
+        except Exception:
+            pass
+        logger.warning(f"YouTube fallback failed for {artist} - {song}: {e}")
+        return False
+
+    if proc.returncode != 0 or not dest_path.exists():
+        return False
+
+    await emit("step", {
+        "step": "youtube",
+        "message": f"[{index+1}/{total}] ✓ Descargado (YouTube): {artist} — {song}",
+    })
+    return True

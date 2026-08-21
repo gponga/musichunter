@@ -155,19 +155,20 @@ async def _restart_slskd(config: AppConfig):
 
 
 class JobRequest(BaseModel):
-    mode: str = "full"  # "full" | "tracklist_only" | "download_only"
+    mode: str = "full"  # "full" | "tracklist_only" | "download_only" | "spotify"
     url: str | None = None
     tracklist_text: str | None = None
     session_name: str | None = None
+    use_youtube: bool = False
 
 
 @app.post("/api/jobs")
 async def create_job(req: JobRequest):
     config = AppConfig.load()
-    needs_slskd = req.mode in ("full", "download_only")
+    needs_slskd = req.mode in ("full", "download_only", "spotify") and not req.use_youtube
     if needs_slskd and not config.is_configured():
         raise HTTPException(400, "App not configured. Set your Soulseek credentials first.")
-    if req.mode in ("full", "tracklist_only") and not req.url:
+    if req.mode in ("full", "tracklist_only", "spotify") and not req.url:
         raise HTTPException(400, "Se requiere una URL para este modo.")
     if req.mode == "download_only" and not req.tracklist_text:
         raise HTTPException(400, "Se requiere el texto del tracklist.")
@@ -226,6 +227,7 @@ async def _run_job(job_id: str, req: JobRequest, queue: asyncio.Queue):
             url=req.url,
             tracklist_text=req.tracklist_text,
             session_name=req.session_name,
+            use_youtube=req.use_youtube,
         )
     except asyncio.CancelledError:
         await queue.put({"type": "cancelled", "message": "Proceso cancelado"})

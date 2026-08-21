@@ -902,6 +902,10 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
         Descargar
       </button>
+      <button class="mode-tab" data-mode="spotify">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M7.5 10c3-1 6.5-.6 9 .9M7.5 13c2.5-.7 5.3-.4 7.5.9M8 16c2-.5 4-.3 5.5.6"/></svg>
+        Spotify
+      </button>
     </div>
 
     <!-- Input section -->
@@ -939,6 +943,11 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
           Descargar Tracklist
         </button>
       </div>
+
+      <label id="youtube-only-row" style="display:flex; align-items:center; gap:8px; margin-top:14px; cursor:pointer; font-size:13px; color:var(--text2)">
+        <input type="checkbox" id="youtube-only-checkbox"/>
+        Descargar de YouTube en vez de Soulseek
+      </label>
     </div>
 
     <!-- Tracklist -->
@@ -1290,11 +1299,13 @@ const MODE_LABELS = {
   full:           'Modo · Análisis Completo',
   tracklist_only: 'Modo · Solo Tracklist',
   download_only:  'Modo · Descargar Tracklist',
+  spotify:        'Modo · Spotify',
 };
 const MODE_INPUT_LABELS = {
   full:           'Enlace de sesión',
   tracklist_only: 'Enlace de sesión',
   download_only:  'Pega tu tracklist',
+  spotify:        'Enlace de playlist/álbum de Spotify',
 };
 
 document.querySelectorAll('.mode-tab').forEach(tab => {
@@ -1307,8 +1318,9 @@ document.querySelectorAll('.mode-tab').forEach(tab => {
     document.getElementById('paste-area').style.display = isDL ? 'block' : 'none';
     document.getElementById('input-label').textContent  = MODE_INPUT_LABELS[currentMode];
     document.getElementById('mode-label-text').textContent = MODE_LABELS[currentMode];
-    const lblMap = { full:'Analizar y Descargar', tracklist_only:'Generar Tracklist', download_only:'Descargar Tracklist' };
+    const lblMap = { full:'Analizar y Descargar', tracklist_only:'Generar Tracklist', download_only:'Descargar Tracklist', spotify:'Descargar Playlist' };
     document.getElementById('submit-btn-label').textContent = lblMap[currentMode];
+    document.getElementById('youtube-only-row').style.display = currentMode === 'tracklist_only' ? 'none' : 'flex';
     checkConfigStatus();
   });
 });
@@ -1500,6 +1512,7 @@ function cleanYouTubeUrl(raw) {
 
 function startJob() {
   let body = { mode: currentMode };
+  body.use_youtube = document.getElementById('youtube-only-checkbox').checked;
   if (currentMode === 'download_only') {
     const text = document.getElementById('tracklist-text').value.trim();
     if (!text) return;

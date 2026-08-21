@@ -2,3 +2,8 @@ fastapi>=0.111.0
 uvicorn[standard]>=0.29.0
 aiohttp>=3.9.0
 python-multipart>=0.0.9
+spotdl>=4.2.0
+# spotdl pins fastapi<0.104 y uvicorn<0.24 (solo para su web UI, que no usamos).
+# Tras instalar spotdl, reinstalar fastapi/uvicorn/anyio a estas versiones (pip
+# avisará conflicto con spotdl pero funciona: solo usamos `spotdl save`, no su web server).
+anyio>=4.3.0

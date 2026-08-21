@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.3.0] - 2026-08-21
+
+### ✨ Novedades
+- **Modo Spotify** — nuevo modo en `app/pipeline.py` / `app/main.py` / `static/index.html`: lee metadata de playlists/álbumes de Spotify vía `spotdl save` (sin descargar audio de ahí) y descarga cada track por Soulseek como los demás modos. Nueva dependencia `spotdl>=4.2.0` en `requirements.txt`
+- **Checkbox "usar YouTube en vez de Soulseek"** (`use_youtube` en `JobRequest`) — sustituto completo por trabajo, no fallback: si está marcado, se salta Soulseek entero y descarga de YouTube vía yt-dlp con `--audio-quality 0` (bitrate real, sin fingir 320kbps)
+- Formato de nombre de carpeta específico para modo Spotify: `[Spotify]NombreLista-usuario` (con "Spotify" como fallback fijo, porque spotdl no expone el dueño real de la playlist)
+
+### 🐛 Correcciones críticas
+- **Fix descargas en carpeta equivocada** — `_move_downloaded_file` en `app/pipeline.py` usaba una carpeta `downloads/` fija del repo en vez de la carpeta de sesión real configurada por el usuario. Ahora recibe `downloads_dir` como parámetro
+- **Fix errores genéricos de spotdl** — `_run_spotdl` ahora propaga la razón real del fallo en vez de un mensaje genérico
+- **Fix ffmpeg no encontrado en spotdl** — `_run_spotdl` pasa `--ffmpeg <ruta>` explícito (via `_find_bin("ffmpeg")`) porque el subprocess no heredaba bien el `PATH` del sistema
+
+### 🧹 Limpieza
+- Eliminada la reliquia `downloads/` del repo (carpeta fija de un bug antiguo): 143 mp3 sueltos rescatados a `~/Soulseek Downloads/Tracklistify/REVISAR IMPORTANTE/`, carpeta borrada del repo
+- Limpiados `__pycache__/` y `.DS_Store` sueltos
+
+### 📋 Estado del proyecto
+Pipeline con tres fuentes de entrada (YouTube/SoundCloud, texto libre, Spotify) y dos rutas de descarga (Soulseek o YouTube directo). Bug de carpeta de descarga incorrecta resuelto — las descargas van a la carpeta de sesión real. `.tracklistify/output/` conserva 6 tracklists JSON de sesiones pasadas.
+
+### 🏁 Punto de retomada
+> **Stack:** FastAPI + uvicorn (Python 3.13, `0.0.0.0:8000`) + slskd (proceso local, sin Docker) + tracklistify + spotdl + yt-dlp + ffmpeg. **Archivos clave:** `app/pipeline.py` (orquestación, modos análisis/tracklist/Spotify, descarga Soulseek/YouTube), `app/main.py` (endpoints, `JobRequest`), `static/index.html` (UI). **Próximos pasos:** validar modo Spotify con una playlist real end-to-end, revisar si conviene mover los JSON de `.tracklistify/output/` a un lugar persistente fuera del working dir.
+
+---
+
 ## [0.2.0] - 2026-08-14
 
 ### ✨ Novedades
