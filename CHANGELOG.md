@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.3] - 2026-10-03
+
+### 🐛 Correcciones
+- ACRCloud fallaba en la app instalada: `providers/factory.py` de tracklistify crea `ACRCloudProvider()` sin claves (en `.venv` estaba parcheado a mano, en el bundle no). `app/tracklistify_run.py` ahora también parchea `__init__` para leer las claves de `TRACKLISTIFY_ACRCLOUD_*`
+
+---
 ## [0.4.2] - 2026-10-03
 
 ### 🐛 Correcciones
