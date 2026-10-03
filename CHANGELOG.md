@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.1] - 2026-10-03
+
+### 🐛 Correcciones
+- Título "Tracklist" invisible (negro sobre fondo oscuro): `.tl-title` no tenía color propio; ahora usa `var(--text)` en `static/index.html`
+
+### 🏁 Punto de retomada
+> Igual que 0.4.0: pendiente probar una descarga completa desde la app instalada y validar el modo Spotify end-to-end.
+
+---
 ## [0.4.0] - 2026-10-03
 
 ### ✨ Novedades
