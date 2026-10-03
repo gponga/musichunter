@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.2] - 2026-10-03
+
+### 🐛 Correcciones
+- **Vuelve ACRCloud en vez de Shazam**: las claves vivían en `.env` del proyecto y la app instalada no las veía, así que identificaba con Shazam (lento: 1 consulta cada ~2 s). Ahora se guardan en `config.json` (`acrcloud_access_key` / `acrcloud_access_secret`) y `_run_tracklistify` las pasa a tracklistify
+- **Fix del proveedor ACRCloud de tracklistify 0.7.0** (fallaba siempre: le pasaba el objeto segmento en vez de los bytes de audio). Nuevo `app/tracklistify_run.py` lo parchea y lanza el CLI
+- Restaurados los ajustes para electrónica de la versión Docker: segmentos de 120 s, confianza mínima 0.75, dedup 100 s
+
+### 🏁 Punto de retomada
+> Probar un análisis de una sesión larga con ACRCloud y medir tiempos. Quien instale el DMG sin claves de ACRCloud usa Shazam (más lento); falta UI para meter claves propias si se quiere.
+
+---
 ## [0.4.1] - 2026-10-03
 
 ### 🐛 Correcciones

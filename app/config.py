@@ -29,6 +29,8 @@ class AppConfig:
     slskd_url: str = _DEFAULT_SLSKD_URL
     slsk_username: str = ""
     slsk_password: str = ""
+    acrcloud_access_key: str = ""
+    acrcloud_access_secret: str = ""
 
     @classmethod
     def load(cls) -> "AppConfig":
@@ -57,6 +59,7 @@ class AppConfig:
     def to_dict(self) -> dict:
         d = asdict(self)
         d["slsk_password"] = "***" if self.slsk_password else ""  # never expose password
+        d["acrcloud_access_secret"] = "***" if self.acrcloud_access_secret else ""
         return d
 
     def to_dict_full(self) -> dict:

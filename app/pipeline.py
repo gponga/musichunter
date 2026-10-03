@@ -149,7 +149,7 @@ async def run_pipeline(
         return
 
     await emit("step", {"step": "downloading", "message": "Descargando audio...", "progress": 0})
-    tracks, mix_info = await _run_tracklistify(url, emit)
+    tracks, mix_info = await _run_tracklistify(url, emit, config)
 
     provider = get_provider(url)
     uploader = mix_info.get("uploader", "Unknown")
@@ -350,26 +350,26 @@ def _build_search_queries(artist: str, title: str) -> list[str]:
     return queries
 
 
-async def _run_tracklistify(url: str, emit: Emit) -> tuple[list, dict]:
+async def _run_tracklistify(url: str, emit: Emit, config: AppConfig) -> tuple[list, dict]:
     mix_info: dict = {}
     # Llamamos al Python del venv directamente para evitar dependencia
     # del shebang hardcodeado en el script tracklistify (se rompe al renombrar carpeta)
     python = _venv_python()
-    cmd = [str(python), "-c",
-           "from tracklistify.cli import cli; import sys; sys.exit(cli())",
-           url, "-f", "json", "-v"]
+    # app.tracklistify_run = tracklistify con el fix de ACRCloud (cwd=PROJECT_ROOT lo hace importable)
+    cmd = [str(python), "-m", "app.tracklistify_run", url, "-f", "json", "-v"]
 
     env = os.environ.copy()
-    # Use ACRCloud if credentials are present — much better coverage for electronic/DJ music.
-    # Falls back to Shazam (default) when no ACRCloud keys are set.
-    if env.get("TRACKLISTIFY_ACRCLOUD_ACCESS_KEY") and env.get("TRACKLISTIFY_ACRCLOUD_ACCESS_SECRET"):
-        env.setdefault("TRACKLISTIFY_PRIMARY_PROVIDER", "acrcloud")
-    # Raise the minimum confidence threshold — the 0.5% default accepts garbage matches.
-    # 60% means ACRCloud/Shazam is reasonably sure; below that it's usually a false positive.
-    env.setdefault("TRACKLISTIFY_MIN_CONFIDENCE", "0.60")
-    # Extend dedup window: same track identified within 60s → keep only the best match.
-    # Default 30s is too short when segments are 60s, causing duplicate entries.
-    env.setdefault("TRACKLISTIFY_TIME_THRESHOLD", "60")
+    # ACRCloud si hay claves en config.json: mucho mejor cobertura para electrónica/DJ
+    # y más rápido que Shazam (concurrente). Sin claves, tracklistify usa Shazam.
+    if config.acrcloud_access_key and config.acrcloud_access_secret:
+        env["TRACKLISTIFY_ACRCLOUD_ACCESS_KEY"] = config.acrcloud_access_key
+        env["TRACKLISTIFY_ACRCLOUD_ACCESS_SECRET"] = config.acrcloud_access_secret
+        env["TRACKLISTIFY_PRIMARY_PROVIDER"] = "acrcloud"
+    # Ajustes para electrónica (los que tenía la versión Docker): segmentos de 120s,
+    # confianza mínima 75% (menos falsos positivos), dedup del mismo tema en 100s.
+    env.setdefault("TRACKLISTIFY_SEGMENT_LENGTH", "120")
+    env.setdefault("TRACKLISTIFY_MIN_CONFIDENCE", "0.75")
+    env.setdefault("TRACKLISTIFY_TIME_THRESHOLD", "100")
 
     proc = await asyncio.create_subprocess_exec(
         *cmd,
