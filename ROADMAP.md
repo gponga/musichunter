@@ -7,7 +7,9 @@
 
 ## Próximos pasos
 - [ ] Validar el modo Spotify end-to-end con una playlist real
-- [ ] Instalador Mac .dmg / Windows .exe sin Docker
+- [x] Instalador Mac .dmg sin Docker (v0.4.0)
+- [ ] Instalador Windows .exe
+- [ ] Probar una descarga completa desde la app instalada
 - [ ] VPS para uso compartido con compañeros
 - [ ] Revisar si conviene mover `.tracklistify/output/` (JSONs de tracklists pasados) fuera del working dir
 

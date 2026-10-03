@@ -5,8 +5,13 @@ import re
 from typing import Callable, Optional
 
 import aiohttp
+from urllib.parse import quote
+
+from .slskd_manager import API_KEY
 
 logger = logging.getLogger(__name__)
+
+_HEADERS = {"X-API-Key": API_KEY}
 
 # Keywords that signal a long/DJ-friendly version
 _EXTENDED_RE = re.compile(
@@ -41,9 +46,8 @@ def _ext_score(filename: str, size: int, bitrate: int) -> int:
 
 
 class SlskdClient:
-    def __init__(self, base_url: str, api_key: str):
+    def __init__(self, base_url: str):
         self.base_url = base_url.rstrip("/")
-        self.headers = {"X-API-Key": api_key}
         # Serialise all search POSTs: one at a time with human-like random delays
         self._search_lock = asyncio.Lock()
         self._last_search_t = 0.0
@@ -66,7 +70,7 @@ class SlskdClient:
             if gap > 0:
                 await asyncio.sleep(gap)
 
-            async with aiohttp.ClientSession(headers=self.headers) as session:
+            async with aiohttp.ClientSession(headers=_HEADERS) as session:
                 search_id = None
                 for attempt in range(5):
                     try:
@@ -169,16 +173,16 @@ class SlskdClient:
     ) -> Optional[str]:
         # POST devuelve 201 con body vacío (esta versión de slskd no incluye
         # el id encolado en la respuesta) — hay que sacarlo del listado del usuario.
-        async with aiohttp.ClientSession(headers=self.headers) as session:
+        async with aiohttp.ClientSession(headers=_HEADERS) as session:
             async with session.post(
-                f"{self.base_url}/api/v0/transfers/downloads/{username}",
+                f"{self.base_url}/api/v0/transfers/downloads/{quote(username, safe='')}",
                 json=[{"filename": filename, "size": size}],
             ) as resp:
                 if resp.status != 201:
                     return None
 
             async with session.get(
-                f"{self.base_url}/api/v0/transfers/downloads/{username}",
+                f"{self.base_url}/api/v0/transfers/downloads/{quote(username, safe='')}",
             ) as resp:
                 if resp.status != 200:
                     return None
@@ -199,12 +203,12 @@ class SlskdClient:
         loop = asyncio.get_event_loop()
         deadline = loop.time() + timeout
 
-        async with aiohttp.ClientSession(headers=self.headers) as session:
+        async with aiohttp.ClientSession(headers=_HEADERS) as session:
             while loop.time() < deadline:
                 await asyncio.sleep(3)
                 try:
                     async with session.get(
-                        f"{self.base_url}/api/v0/transfers/downloads/{username}/{transfer_id}",
+                        f"{self.base_url}/api/v0/transfers/downloads/{quote(username, safe='')}/{transfer_id}",
                     ) as resp:
                         if resp.status != 200:
                             continue

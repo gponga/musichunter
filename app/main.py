@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import subprocess
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -24,8 +25,7 @@ async def lifespan(app: FastAPI):
     config = AppConfig.load()
     if config.slsk_username and config.slsk_password:
         await slskd_manager.start(
-            config.slsk_username, config.slsk_password,
-            config.slskd_api_key, config.download_path,
+            config.slsk_username, config.slsk_password, config.download_path,
         )
     yield
     await slskd_manager.stop()
@@ -34,14 +34,16 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="musicHunter", lifespan=lifespan)
 
 STATIC_DIR = Path(__file__).parent.parent / "static"
+VERSION = (Path(__file__).parent.parent / "VERSION").read_text().strip()
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 _jobs: dict[str, dict] = {}  # {job_id: {"queue": Queue, "task": Task}}
+_job_folders: dict[str, str] = {}  # {job_id: carpeta de sesión} — sobrevive a la limpieza de _jobs
 
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
-    return (STATIC_DIR / "index.html").read_text()
+    return (STATIC_DIR / "index.html").read_text().replace("__VERSION__", VERSION)
 
 
 @app.get("/api/config")
@@ -49,18 +51,21 @@ async def get_config():
     return AppConfig.load().to_dict()
 
 
-@app.get("/api/open-folder")
-async def open_folder(path: str):
-    """Open a local folder in the system file manager."""
-    import subprocess, sys
-    try:
-        if sys.platform == "darwin":
-            subprocess.Popen(["open", path])
-        else:
-            subprocess.Popen(["xdg-open", path])
-        return {"ok": True}
-    except Exception as e:
-        raise HTTPException(500, str(e))
+@app.post("/api/jobs/{job_id}/open-folder")
+async def open_job_folder(job_id: str):
+    """Abre en Finder la carpeta de sesión de un job.
+    Seguridad: el navegador no manda ninguna ruta; solo el job_id (UUID imposible de adivinar
+    para una web externa) y la carpeta la decide el servidor. Además se exige que esté dentro
+    de la carpeta de descargas y se abre siempre con Finder (nunca lanza apps ni enlaces)."""
+    folder = _job_folders.get(job_id)
+    if not folder:
+        raise HTTPException(404, "Job not found")
+    p = Path(folder).resolve()
+    root = Path(AppConfig.load().download_path).expanduser().resolve()
+    if not p.is_dir() or not p.is_relative_to(root) or p.suffix.lower() == ".app":
+        raise HTTPException(400, "Carpeta no permitida")
+    subprocess.Popen(["open", "-a", "Finder", str(p)])
+    return {"ok": True}
 
 
 @app.get("/api/pick-folder")
@@ -97,13 +102,13 @@ async def slskd_status():
         async with aiohttp.ClientSession() as session:
             async with session.get(
                 f"{config.slskd_url}/api/v0/application",
-                headers={"X-API-Key": config.slskd_api_key},
+                headers={"X-API-Key": slskd_manager.API_KEY},
                 timeout=aiohttp.ClientTimeout(total=3),
             ) as resp:
                 if resp.status == 200:
                     data = await resp.json()
                     state = data.get("server", {}).get("state", "")
-                    connected = "Connected" in state or state == "Connected"
+                    connected = "Connected" in state
     except Exception:
         pass
     return {"connected": connected}
@@ -116,7 +121,6 @@ class ConfigUpdate(BaseModel):
     quality_fallback: bool | None = None
     slsk_username: str | None = None
     slsk_password: str | None = None
-    slskd_api_key: str | None = None
 
 
 @app.put("/api/config")
@@ -124,9 +128,10 @@ async def update_config(body: ConfigUpdate):
     config = AppConfig.load()
     updates = body.model_dump(exclude_none=True)
 
-    # Track if Soulseek credentials changed
+    # slskd needs restart if credentials or its downloads dir changed
     creds_changed = (
-        ("slsk_username" in updates and updates["slsk_username"] != config.slsk_username)
+        ("download_path" in updates and updates["download_path"] != config.download_path)
+        or ("slsk_username" in updates and updates["slsk_username"] != config.slsk_username)
         or ("slsk_password" in updates and updates["slsk_password"] not in ("", "***", config.slsk_password))
     )
 
@@ -147,8 +152,7 @@ async def _restart_slskd(config: AppConfig):
     """Reinicia slskd con las nuevas credenciales."""
     try:
         await slskd_manager.restart(
-            config.slsk_username, config.slsk_password,
-            config.slskd_api_key, config.download_path,
+            config.slsk_username, config.slsk_password, config.download_path,
         )
     except Exception as e:
         logger.error(f"Failed to restart slskd: {e}")
@@ -217,6 +221,8 @@ async def _run_job(job_id: str, req: JobRequest, queue: asyncio.Queue):
     config = AppConfig.load()
 
     async def emit(event_type: str, data: dict):
+        if event_type == "folder":
+            _job_folders[job_id] = data["folder"]
         await queue.put({"type": event_type, **data})
 
     try:
@@ -236,3 +242,5 @@ async def _run_job(job_id: str, req: JobRequest, queue: asyncio.Queue):
         await emit("error", {"message": str(e)})
     finally:
         await queue.put(None)
+        # ponytail: 5 min margin so a late SSE client still finds the job
+        asyncio.get_running_loop().call_later(300, _jobs.pop, job_id, None)

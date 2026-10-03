@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.4.0] - 2026-10-03
+
+### ✨ Novedades
+- **App de Mac autocontenida** — `desktop.py` (servidor en `127.0.0.1` con puerto libre + ventana nativa pywebview) y `build_mac.sh`, que genera `dist/musicHunter.app` y `dist/musicHunter-<versión>.dmg` con Python 3.13 embebido, dependencias idénticas a `.venv`, slskd y ffmpeg/ffprobe estáticos. Solo Apple Silicon, firma ad-hoc
+- Datos de usuario de la app en `~/Library/Application Support/musicHunter/` (config, `.tracklistify/`, log)
+- **Aviso de fiabilidad** bajo el tracklist (`.tl-disclaimer` en `static/index.html`): la identificación automática puede confundir temas parecidos
+- La versión de la UI sale del archivo `VERSION` (placeholder `__VERSION__` sustituido en `app/main.py`), ya no `v1.1` fijo
+
+### 🔒 Seguridad
+- **slskd protegido** (`app/slskd_manager.py`): sin `--no-auth`; API key aleatoria por arranque (`API_KEY`) válida solo desde localhost vía `slskd.yml`, login web aleatorio (anula `slskd/slskd`). Antes cualquier equipo de la Wi-Fi o cualquier web podía controlar la cuenta de Soulseek. `SlskdClient` y `/api/status` envían `X-API-Key`
+- **Botón "Abrir carpeta"**: `GET /api/open-folder?path=` (abría cualquier ruta/app/URL, explotable desde cualquier web) sustituido por `POST /api/jobs/{job_id}/open-folder`: la carpeta la decide el servidor, debe estar dentro de la carpeta de descargas y se abre siempre con Finder
+- `run.py` (modo desarrollo) escucha en `127.0.0.1` en vez de `0.0.0.0`
+
+### 🐛 Correcciones
+- slskd se apaga al cerrar la app (Cmd+Q) y un slskd huérfano se limpia al arrancar (`kill_now`, `pkill` en `start()`)
+- `_move_downloaded_file` va a la ruta exacta de slskd en vez de buscar el nombre por todo el disco (podía mover archivos de otras sesiones)
+- Nombre de sesión manual saneado (`sanitize`) — evitaba escribir fuera de la carpeta de descargas
+- Cambiar la carpeta de descargas reinicia slskd
+- Usuarios de Soulseek con espacios/símbolos codificados en la URL (`quote`)
+- Variable de puerto corregida: `SLSKD_HTTP_PORT` (`SLSKD_HTTP_LISTEN_PORT` no existía)
+- Aviso nativo si el servidor no arranca (antes ventana en blanco); jobs terminados se limpian a los 5 min
+- Botón "Abrir carpeta" apuntaba a un helper en `:8001` que ya no existía
+
+### 🗑️ Eliminado
+- `Dockerfile`, `docker-compose.yml`, `Abrir Tracklistify.command`, lanzador `musicHunter.app` antiguo (icono movido a `assets/AppIcon.icns`)
+- Campo `slskd_api_key` de la config y `SLSKD_API_KEY` de `.env.example` (no hacía nada con `--no-auth`)
+- Contenedor e imagen Docker `slskd` antiguos (ocupaban el puerto 5030)
+
+### 📋 Estado del proyecto
+musicHunter se distribuye como `.app` de Mac sin dependencias (Python, Docker ni Homebrew). Revisión de código y auditoría de seguridad (39 agentes) completadas y sus hallazgos corregidos; verificado con la cuenta real de Soulseek (búsqueda OK, acceso desde la Wi-Fi bloqueado). Instalada en `/Applications`.
+
+### 🏁 Punto de retomada
+> **Build:** `./build_mac.sh` (necesita red; sube versión en `VERSION`). **Entrada app:** `desktop.py`; **dev:** `run.py`. **Archivos clave:** `app/slskd_manager.py` (arranque/auth slskd), `app/pipeline.py`, `app/main.py`, `static/index.html`. **Pendiente:** probar una descarga completa de una sesión desde la app instalada; validar modo Spotify end-to-end; quien reciba el DMG debe hacer `xattr -cr /Applications/musicHunter.app` o "Abrir igualmente" (sin Developer ID).
+
+---
 ## [0.3.0] - 2026-08-21
 
 ### ✨ Novedades

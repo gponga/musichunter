@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import sys
+from glob import escape as glob_escape
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
@@ -111,7 +112,7 @@ async def run_pipeline(
             return
 
         title = session_name or "Sesión Manual"
-        folder_name = make_folder_name("WEB", "", title).replace("[WEB]  - ", "[MAN] ") if not session_name else f"[MAN] {session_name}"
+        folder_name = make_folder_name("WEB", "", title).replace("[WEB]  - ", "[MAN] ") if not session_name else f"[MAN] {sanitize(session_name)}"
         session_folder = Path(config.download_path) / folder_name
         session_folder.mkdir(parents=True, exist_ok=True)
         write_tracklist_txt(session_folder, url or "", tracks, title)
@@ -178,7 +179,7 @@ async def _download_tracks(
     use_youtube: bool = False,
 ):
     # ponytail: no instanciar el cliente de Soulseek si el job es 100% YouTube
-    client = None if use_youtube else SlskdClient(config.slskd_url, config.slskd_api_key)
+    client = None if use_youtube else SlskdClient(config.slskd_url)
     results: list[bool] = [False] * len(tracks)
     # Limit to 2 concurrent track searches to avoid slskd 429 rate-limiting
     search_sem = asyncio.Semaphore(2)
@@ -283,12 +284,20 @@ async def _download_tracks(
 
 
 def _move_downloaded_file(remote_path: str, dest_folder: Path, dest_filename: str, downloads_dir: str) -> bool:
-    basename = remote_path.replace("\\", "/").split("/")[-1]
-    matches = list(Path(downloads_dir).rglob(basename))
-    if not matches:
-        return False
+    # slskd guarda en <downloads>/<carpeta remota>/<archivo>: ir directo a esa ruta
+    # en vez de buscar el nombre por todo el disco (podía mover un archivo de otra sesión).
+    parts = [p for p in remote_path.replace("\\", "/").split("/") if p]
+    root = Path(downloads_dir)
+    source = root.joinpath(*parts[-2:])
+    if not source.is_file():
+        # Fallback por si slskd cambia su esquema: buscar el nombre, pero nunca dentro
+        # de carpetas de sesión ya organizadas ("[MAN] …", "[YT] …", "[Spotify]…").
+        matches = [m for m in root.rglob(glob_escape(parts[-1]))
+                   if not m.relative_to(root).parts[0].startswith("[")]
+        if not matches:
+            return False
+        source = max(matches, key=lambda p: p.stat().st_mtime)
 
-    source = max(matches, key=lambda p: p.stat().st_mtime)
     dest = dest_folder / dest_filename
     try:
         shutil.move(str(source), str(dest))
