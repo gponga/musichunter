@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0] - 2026-10-04
+
+### ✨ Novedades
+- **Tour de bienvenida** — la primera vez que se abre la app, un recorrido de 10 pasos ilumina cada zona (modos, enlace, YouTube, botón, estado, actividad, carpeta, tracklist, ajustes) y explica para qué sirve. Se repite con el nuevo botón **?** junto al engranaje. Se recuerda en `config.json` (`tour_seen`) porque el puerto cambia en cada arranque y `localStorage` no persistiría
+- **Spotify acepta canciones sueltas** además de playlists y álbumes (el backend ya lo soportaba; textos, placeholder y botón de la UI actualizados)
+- **Guía de instalación paso a paso** (`static/guia.html` rediseñada): 6 pasos, uno por pantalla, con barra de progreso y flechas. Incluida en el DMG como `Importante - Guía de Instalación.html` para poder leerla antes de abrir la app; desde la app se abre en el paso 3
+
+---
 ## [0.6.0] - 2026-10-04
 
 ### ✨ Novedades

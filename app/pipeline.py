@@ -74,7 +74,7 @@ async def run_pipeline(
     mode="full"           — URL → fingerprint → Soulseek download
     mode="tracklist_only" — URL → fingerprint → folder + txt (no download)
     mode="download_only"  — pasted tracklist text → Soulseek download
-    mode="spotify"        — URL de playlist/álbum/track de Spotify → metadata (spotdl) → Soulseek download
+    mode="spotify"        — URL de canción, playlist o álbum de Spotify → metadata (spotdl) → Soulseek download
     """
     from datetime import datetime as _dt
 

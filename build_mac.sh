@@ -92,6 +92,7 @@ STAGE="build/dmg"
 rm -rf "$STAGE" && mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
+cp static/guia.html "$STAGE/Importante - Guía de Instalación.html"
 hdiutil create -quiet -volname "musicHunter" -srcfolder "$STAGE" -format UDZO "dist/musicHunter-$VERSION.dmg"
 
 du -sh "$APP" "dist/musicHunter-$VERSION.dmg"

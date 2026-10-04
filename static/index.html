@@ -862,6 +862,35 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
   border-radius: 2px;
   background: #2A3043;
 }
+/* ── Tour de bienvenida ─────────────────────────────────────────── */
+#tour { position: fixed; inset: 0; z-index: 1000; display: none; }
+#tour.on { display: block; }
+#tour-block { position: absolute; inset: 0; }
+#tour-spot {
+  position: absolute; border-radius: 12px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(4,8,16,.72); outline: 2px solid var(--accent); outline-offset: 3px;
+  transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease;
+}
+#tour-spot.center { width: 0 !important; height: 0 !important; outline: none; }
+#tour-card {
+  position: absolute; width: 340px; max-width: calc(100vw - 32px);
+  background: var(--card); border: 1px solid var(--bd2); border-radius: 14px;
+  padding: 18px 18px 14px; color: var(--text2); box-shadow: 0 20px 50px rgba(0,0,0,.45);
+  transition: top .25s ease, left .25s ease;
+}
+#tour-card .tr-step { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; color: var(--accent); text-transform: uppercase; }
+#tour-card .tr-title { font-family: var(--head); font-size: 19px; color: var(--text); margin: 6px 0 8px; }
+#tour-card .tr-body { font-size: 13.5px; line-height: 1.55; }
+#tour-card .tr-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+#tour-card .tr-actions .sp { flex: 1; }
+#tour-card button {
+  font-family: var(--font); font-size: 13px; font-weight: 700; border-radius: 9px; padding: 8px 14px; cursor: pointer;
+  border: 1px solid var(--bd2); background: transparent; color: var(--muted);
+}
+#tour-card button:hover { color: var(--text); }
+#tour-card button.primary { background: var(--accent); border-color: var(--accent); color: #1A1306; }
+#tour-card button.skip { border: none; padding-left: 0; }
+.pl-tour-btn { font-family: var(--head); font-size: 17px; margin-right: 8px; }
 </style>
 </head>
 <body>
@@ -877,6 +906,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
       <span class="pl-logo-name">music<span class="dim">Hunter</span></span>
       <span class="pl-version">v__VERSION__</span>
       <div class="pl-header-space"></div>
+      <button class="pl-settings-btn pl-tour-btn" id="tour-btn" aria-label="Ver el tour de la app" title="Ver el tour de la app" onclick="startTour()">?</button>
       <button class="pl-settings-btn" id="settings-btn" aria-label="Ajustes" onclick="openSettings()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span class="err-dot" id="settings-badge"></span>
@@ -888,7 +918,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
       <div class="bn-icon">▲</div>
       <div style="flex:1">
         <div class="bn-title">Configura el entorno</div>
-        <div class="bn-sub">Necesitas credenciales Soulseek y ruta de descarga. <a href="/static/guia.html" target="_blank" style="color:inherit;text-decoration:underline">Ver guía</a></div>
+        <div class="bn-sub">Necesitas credenciales Soulseek y ruta de descarga. <a href="/static/guia.html#3" target="_blank" style="color:inherit;text-decoration:underline">Ver guía</a></div>
       </div>
       <button class="bn-btn" onclick="openSettings()">Configurar</button>
     </div>
@@ -1135,7 +1165,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
   </div>
 
   <div class="dwr-body">
-    <a class="guide-link" href="/static/guia.html" target="_blank">📘 Guía de configuración paso a paso <span>→</span></a>
+    <a class="guide-link" href="/static/guia.html#3" target="_blank">📘 Guía de configuración paso a paso <span>→</span></a>
 
     <div class="dwr-section">
       Soulseek
@@ -1224,6 +1254,22 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
 
   <div class="dwr-footer">
     <button id="save-config">Guardar ajustes</button>
+  </div>
+</div>
+
+<div id="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+  <div id="tour-block"></div>
+  <div id="tour-spot"></div>
+  <div id="tour-card">
+    <div class="tr-step" id="tour-step"></div>
+    <div class="tr-title" id="tour-title"></div>
+    <div class="tr-body" id="tour-body"></div>
+    <div class="tr-actions">
+      <button class="skip" id="tour-skip">Saltar tour</button>
+      <span class="sp"></span>
+      <button id="tour-prev">Atrás</button>
+      <button class="primary" id="tour-next">Siguiente</button>
+    </div>
   </div>
 </div>
 
@@ -1332,7 +1378,7 @@ const MODE_INPUT_LABELS = {
   full:           'Enlace de sesión',
   tracklist_only: 'Enlace de sesión',
   download_only:  'Pega tu tracklist',
-  spotify:        'Enlace de playlist/álbum de Spotify',
+  spotify:        'Enlace de Spotify: canción, playlist o álbum',
 };
 
 document.querySelectorAll('.mode-tab').forEach(tab => {
@@ -1345,9 +1391,12 @@ document.querySelectorAll('.mode-tab').forEach(tab => {
     document.getElementById('paste-area').style.display = isDL ? 'block' : 'none';
     document.getElementById('input-label').textContent  = MODE_INPUT_LABELS[currentMode];
     document.getElementById('mode-label-text').textContent = MODE_LABELS[currentMode];
-    const lblMap = { full:'Analizar y Descargar', tracklist_only:'Generar Tracklist', download_only:'Descargar Tracklist', spotify:'Descargar Playlist' };
+    const lblMap = { full:'Analizar y Descargar', tracklist_only:'Generar Tracklist', download_only:'Descargar Tracklist', spotify:'Descargar de Spotify' };
     document.getElementById('submit-btn-label').textContent = lblMap[currentMode];
     document.getElementById('youtube-only-row').style.display = currentMode === 'tracklist_only' ? 'none' : 'flex';
+    document.getElementById('url-input').placeholder = currentMode === 'spotify'
+      ? 'Pega el enlace de una canción, playlist o álbum de Spotify'
+      : 'Pega el enlace (YouTube, SoundCloud, Mixcloud…)';
     checkConfigStatus();
   });
 });
@@ -1742,12 +1791,89 @@ function resetUI() {
   stopTimer();
 }
 
+// ── Tour de bienvenida ────────────────────────────────────────────────
+// Se muestra solo la primera vez (tour_seen en config.json: el puerto cambia en cada
+// arranque, así que localStorage no persistiría). Se relanza con el botón "?".
+const TOUR_STEPS = [
+  { sel: null, title: 'Bienvenido a musicHunter',
+    body: 'Pega el enlace de una sesión y la app identifica cada tema y lo descarga. Te enseño las partes en 1 minuto.' },
+  { sel: '#mode-tabs', title: 'Elige qué quieres hacer',
+    body: '<b>Análisis completo</b>: identifica los temas de una sesión y los descarga. <b>Solo tracklist</b>: solo la lista. <b>Descargar</b>: pega tú la lista. <b>Spotify</b>: una canción, playlist o álbum.' },
+  { sel: '.url-row', title: 'Pega aquí el enlace',
+    body: 'YouTube, SoundCloud o Mixcloud para sesiones; un enlace de Spotify en el modo Spotify.' },
+  { sel: '#youtube-only-row', title: 'Alternativa: YouTube',
+    body: 'Márcalo si no tienes Soulseek o un tema no aparece. Más rápido de configurar, pero la calidad suele ser menor.' },
+  { sel: '#submit-btn', title: 'Y pulsa aquí',
+    body: 'Empieza el proceso. Mientras trabaja, el botón <b>Detener</b> de la derecha lo cancela.' },
+  { sel: '.pipeline-wrap', title: 'En qué paso va',
+    body: 'Descarga del audio → identificación de temas → búsqueda en Soulseek → listo.' },
+  { sel: '.r-activity', title: 'Qué está pasando',
+    body: 'El registro en tiempo real: cada tema detectado, cada descarga y cada tema no encontrado.' },
+  { sel: '.r-session', title: 'Tu carpeta de sesión',
+    body: 'Cada sesión se guarda en su propia carpeta, con un <b>tracklist.txt</b>. El botón la abre en Finder.' },
+  { sel: '.tracklist-area', title: 'El tracklist',
+    body: 'Los temas identificados, con su minuto y la confianza de la detección. No es 100% fiable: revísalo antes de descargar.' },
+  { sel: '#settings-btn', title: 'Ajustes y guía',
+    body: 'Aquí pones tu cuenta de Soulseek, la carpeta de descargas y las claves de ACRCloud. Dentro tienes una <b>guía paso a paso</b>. El botón <b>?</b> de al lado repite este tour.' },
+];
+let tourIdx = 0;
+
+function startTour() { tourIdx = 0; closeSettings(); document.getElementById('tour').classList.add('on'); showTourStep(); }
+
+function endTour() {
+  document.getElementById('tour').classList.remove('on');
+  fetch('/api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tour_seen: true }) });
+}
+
+function showTourStep() {
+  const step = TOUR_STEPS[tourIdx];
+  const spot = document.getElementById('tour-spot'), card = document.getElementById('tour-card');
+  document.getElementById('tour-step').textContent = `Paso ${tourIdx + 1} de ${TOUR_STEPS.length}`;
+  document.getElementById('tour-title').textContent = step.title;
+  document.getElementById('tour-body').innerHTML = step.body;
+  document.getElementById('tour-prev').style.visibility = tourIdx === 0 ? 'hidden' : 'visible';
+  document.getElementById('tour-next').textContent = tourIdx === TOUR_STEPS.length - 1 ? 'Empezar' : 'Siguiente';
+
+  const el = step.sel && document.querySelector(step.sel);
+  const vw = window.innerWidth, vh = window.innerHeight, cw = card.offsetWidth, ch = card.offsetHeight, gap = 14;
+  if (!el || el.offsetParent === null) {
+    spot.classList.add('center');
+    Object.assign(spot.style, { top: vh / 2 + 'px', left: vw / 2 + 'px' });
+    Object.assign(card.style, { top: (vh - ch) / 2 + 'px', left: (vw - cw) / 2 + 'px' });
+    return;
+  }
+  el.scrollIntoView({ block: 'nearest' });
+  const r = el.getBoundingClientRect(), pad = 6;
+  spot.classList.remove('center');
+  Object.assign(spot.style, { top: r.top - pad + 'px', left: r.left - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+  // Tarjeta: a la derecha si cabe, si no debajo, si no encima; siempre dentro de la ventana
+  let top, left;
+  if (r.right + gap + cw < vw)      { left = r.right + gap; top = r.top; }
+  else if (r.bottom + gap + ch < vh) { left = r.left; top = r.bottom + gap; }
+  else                              { left = r.left; top = r.top - gap - ch; }
+  left = Math.min(Math.max(16, left), vw - cw - 16);
+  top  = Math.min(Math.max(16, top),  vh - ch - 16);
+  Object.assign(card.style, { top: top + 'px', left: left + 'px' });
+}
+
+document.getElementById('tour-next').onclick = () => { if (++tourIdx >= TOUR_STEPS.length) endTour(); else showTourStep(); };
+document.getElementById('tour-prev').onclick = () => { if (tourIdx > 0) { tourIdx--; showTourStep(); } };
+document.getElementById('tour-skip').onclick = endTour;
+window.addEventListener('resize', () => { if (document.getElementById('tour').classList.contains('on')) showTourStep(); });
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('tour').classList.contains('on')) return;
+  if (e.key === 'Escape') endTour();
+  if (e.key === 'ArrowRight' || e.key === 'Enter') document.getElementById('tour-next').click();
+  if (e.key === 'ArrowLeft') document.getElementById('tour-prev').click();
+});
+
 // ── Init ──────────────────────────────────────────────────────────────
 pushLog('musicHunter v__VERSION__ iniciado', 'sys');
 pushLog(`${location.host} — servidor listo`, 'io');
 pushLog('en espera de una sesión', 'idle');
 pushLog('pega un enlace para comenzar', 'cue');
 checkConfigStatus();
+fetch('/api/config').then(r => r.json()).then(c => { if (!c.tour_seen) startTour(); }).catch(() => {});
 </script>
 </body>
 </html>

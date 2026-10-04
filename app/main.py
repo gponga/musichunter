@@ -124,6 +124,7 @@ class ConfigUpdate(BaseModel):
     acrcloud_access_key: str | None = None
     acrcloud_access_secret: str | None = None
     acrcloud_host: str | None = None
+    tour_seen: bool | None = None
 
 
 @app.put("/api/config")
