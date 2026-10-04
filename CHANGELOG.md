@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0] - 2026-10-04
+
+### ✨ Novedades
+- **Guía de configuración** (`static/guia.html`): abrir la app la primera vez (Gatekeeper), cuenta de Soulseek, carpeta de descargas, claves de ACRCloud, modos de uso y problemas comunes. Enlazada desde Ajustes y desde el aviso "Configura el entorno"; se abre en el navegador para no interrumpir un análisis en curso
+
+---
 ## [0.5.0] - 2026-10-04
 
 ### ✨ Novedades

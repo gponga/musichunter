@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Guía de configuración — musicHunter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --accent: #F5C12E; --bg: #0B1322; --card: #111B2A; --bd: rgba(255,255,255,.09);
+  --text: #EDEFF3; --text2: #CDD3DF; --muted: #B0B9CC; --dimmer: #7A8498;
+  --font: 'Manrope', -apple-system, sans-serif; --mono: 'JetBrains Mono', monospace; --head: 'Archivo Black', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); font-size: 15px; line-height: 1.6; background: var(--bg); color: var(--text2); }
+.wrap { max-width: 760px; margin: 0 auto; padding: 32px 24px 64px; }
+h1 { font-family: var(--head); font-size: 34px; color: var(--text); margin: 8px 0 6px; letter-spacing: .01em; }
+.lead { color: var(--muted); margin-bottom: 28px; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 32px; }
+.toc a { font-family: var(--mono); font-size: 12px; color: var(--text2); text-decoration: none; background: var(--card);
+  border: 1px solid var(--bd); border-radius: 8px; padding: 6px 10px; }
+.toc a:hover { border-color: var(--accent); }
+section { background: var(--card); border: 1px solid var(--bd); border-radius: 14px; padding: 22px 24px; margin-bottom: 16px; }
+h2 { font-family: var(--head); font-size: 19px; color: var(--text); margin-bottom: 12px; display: flex; gap: 10px; align-items: baseline; }
+h2 .n { font-family: var(--mono); font-size: 12px; color: #1A1306; background: var(--accent); border-radius: 6px; padding: 2px 7px; }
+ol, ul { padding-left: 22px; }
+li { margin: 6px 0; }
+p + p, p + ol, p + ul, ol + p, ul + p { margin-top: 10px; }
+strong { color: var(--text); }
+code { font-family: var(--mono); font-size: 12.5px; background: #0B1322; border: 1px solid var(--bd); border-radius: 6px; padding: 2px 6px; color: var(--text); word-break: break-all; }
+a { color: var(--accent); }
+.note { margin-top: 12px; font-size: 13.5px; color: var(--muted); border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; }
+.warn { border-left-color: #FF6B61; }
+@media (max-width: 520px) { .wrap { padding: 20px 16px 48px; } h1 { font-size: 28px; } section { padding: 18px 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Guía de configuración</h1>
+  <p class="lead">Lo necesario para dejar musicHunter funcionando la primera vez. Unos 10 minutos en total.</p>
+
+  <nav class="toc">
+    <a href="#abrir">1 · Abrir la app</a>
+    <a href="#soulseek">2 · Soulseek</a>
+    <a href="#carpeta">3 · Carpeta</a>
+    <a href="#acrcloud">4 · ACRCloud</a>
+    <a href="#usar">5 · Usarla</a>
+    <a href="#problemas">Problemas</a>
+  </nav>
+
+  <section id="abrir">
+    <h2><span class="n">1</span>Abrir la app por primera vez</h2>
+    <p>musicHunter no está firmada por Apple, así que la primera vez macOS la bloquea. Es normal.</p>
+    <ol>
+      <li>Arrastra <strong>musicHunter</strong> a la carpeta <strong>Aplicaciones</strong> y ábrela.</li>
+      <li>Si sale un aviso de que no se puede abrir, ve a <strong>Ajustes del Sistema → Privacidad y seguridad</strong>, baja hasta el final y pulsa <strong>"Abrir igualmente"</strong>.</li>
+    </ol>
+    <p class="note">Si no aparece el botón, abre la app <strong>Terminal</strong>, pega esto, pulsa Intro y vuelve a abrir musicHunter:<br><code>xattr -cr /Applications/musicHunter.app</code></p>
+    <p class="note">Solo funciona en Macs con chip Apple (M1 o posterior).</p>
+  </section>
+
+  <section id="soulseek">
+    <h2><span class="n">2</span>Cuenta de Soulseek (para descargar)</h2>
+    <p>Soulseek es la red de la que se descargan los temas. Es gratis.</p>
+    <ol>
+      <li>En la app, abre <strong>Ajustes</strong> (icono de engranaje, arriba a la izquierda).</li>
+      <li>En <strong>Soulseek</strong>, escribe tu usuario y contraseña.</li>
+      <li>Pulsa <strong>Guardar ajustes</strong>. En unos segundos el indicador pasa a <strong>Conectado</strong>.</li>
+    </ol>
+    <p class="note">¿No tienes cuenta? Inventa un usuario y una contraseña: si ese usuario no existe, Soulseek lo crea automáticamente al conectar por primera vez. Si dice que la contraseña es incorrecta, ese usuario ya es de otra persona: prueba con otro.</p>
+  </section>
+
+  <section id="carpeta">
+    <h2><span class="n">3</span>Carpeta de descargas</h2>
+    <ol>
+      <li>En <strong>Ajustes → Descargas</strong>, pulsa 📁 y elige dónde guardar la música.</li>
+      <li>Elige formato (MP3, FLAC o WAV) y calidad.</li>
+    </ol>
+    <p class="note warn">Usa una carpeta <strong>solo para música</strong>. Soulseek comparte esa carpeta con los demás usuarios (así funciona la red). No elijas tu carpeta personal ni Documentos.</p>
+  </section>
+
+  <section id="acrcloud">
+    <h2><span class="n">4</span>ACRCloud (para identificar los temas)</h2>
+    <p>ACRCloud reconoce qué suena en cada parte de la sesión. Sin claves, la app usa Shazam: funciona, pero tarda mucho más (unos 20 minutos por hora de sesión).</p>
+    <ol>
+      <li>Crea una cuenta en <a href="https://console.acrcloud.com" target="_blank" rel="noopener">console.acrcloud.com</a>. Tiene prueba gratuita.</li>
+      <li>Crea un proyecto de <strong>reconocimiento de audio</strong> (Audio &amp; Video Recognition). Si te lo pregunta, elige audio <strong>grabado</strong> (recorded audio) y la base de datos de música de ACRCloud.</li>
+      <li>En el proyecto verás tres datos: <strong>Host</strong>, <strong>Access Key</strong> y <strong>Access Secret</strong>.</li>
+      <li>En musicHunter, abre <strong>Ajustes → Reconocimiento (ACRCloud)</strong>, pega los tres y pulsa <strong>Guardar ajustes</strong>.</li>
+    </ol>
+    <p class="note">Los nombres de los menús de ACRCloud pueden cambiar un poco con el tiempo; lo importante es acabar con esos tres datos.</p>
+  </section>
+
+  <section id="usar">
+    <h2><span class="n">5</span>Usar la app</h2>
+    <ul>
+      <li><strong>Análisis completo:</strong> pega el enlace de una sesión (YouTube, SoundCloud, Mixcloud). La app identifica los temas y los descarga.</li>
+      <li><strong>Solo tracklist:</strong> igual, pero solo saca la lista de temas, sin descargar.</li>
+      <li><strong>Descargar:</strong> pega una lista tipo <code>Artista - Título</code> y descarga esos temas.</li>
+      <li><strong>Spotify:</strong> pega el enlace de una playlist o álbum.</li>
+      <li><strong>"Descargar de YouTube en vez de Soulseek":</strong> márcalo si no tienes Soulseek o un tema no aparece. La calidad suele ser menor.</li>
+    </ul>
+    <p class="note">La identificación no es 100% fiable: temas parecidos, remixes o mezclas solapadas pueden confundirse. Revisa el tracklist antes de descargar.</p>
+  </section>
+
+  <section id="problemas">
+    <h2>Si algo falla</h2>
+    <ul>
+      <li><strong>Soulseek sale "Desconectado":</strong> revisa usuario y contraseña en Ajustes. Si tienes abierto otro programa de Soulseek con la misma cuenta, ciérralo.</li>
+      <li><strong>El análisis tarda mucho:</strong> probablemente no hay claves de ACRCloud (paso 4).</li>
+      <li><strong>No identifica ningún tema:</strong> revisa que las tres claves de ACRCloud estén bien copiadas, sin espacios.</li>
+      <li><strong>Algún tema no se encuentra:</strong> es normal con temas raros. Aparecen en <code>tracklist.txt</code>, dentro de la carpeta de la sesión, como "no encontrados".</li>
+      <li><strong>Otro problema:</strong> el registro de la app está en <code>~/Library/Application Support/musicHunter/musicHunter.log</code>. Mándaselo a quien te pasó la app.</li>
+    </ul>
+  </section>
+
+</div>
+</body>
+</html>
