@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0] - 2026-10-04
+
+### 🔧 Mejoras
+- **Reparto 70/30**: la columna izquierda (enlace + tracklist) ocupa el 70% del ancho y la derecha (estado, actividad, sesión) el 30% (`minmax(0,7fr) minmax(340px,3fr)` en `.app`). Vinilo, brazo y titular escalan con la ventana (`clamp`) para no pisarse en la columna estrecha
+- **Guía solo fuera de la app**: se quita el botón grande de Ajustes y el enlace del aviso inicial; en su lugar, un enlace pequeño "Ver guía de configuración →" bajo la sección Soulseek (paso 3) y bajo ACRCloud (paso 5). La guía completa va en el DMG
+
+---
 ## [0.7.0] - 2026-10-04
 
 ### ✨ Novedades

@@ -49,7 +49,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
 /* ══════════════ GRID ══════════════ */
 .app {
   display: grid;
-  grid-template-columns: 40vw 1fr;
+  grid-template-columns: minmax(0, 7fr) minmax(340px, 3fr);
   grid-template-rows: 1fr;
   height: 100dvh;
   overflow: hidden;
@@ -321,7 +321,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
 .cs-copy {
   position: relative;
   z-index: 5;
-  padding: 36px 0 28px 46px;
+  padding: 32px 0 26px 32px;
   max-width: 400px;
 }
 .cs-mode-label {
@@ -334,7 +334,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
   animation: pulse 2s ease-in-out infinite; flex-shrink: 0;
 }
 .cs-headline {
-  font-family: var(--head); font-size: 42px; line-height: .94;
+  font-family: var(--head); font-size: clamp(26px, 2.3vw, 32px); line-height: .94;
   letter-spacing: -.015em; color: #1B2236; white-space: nowrap;
 }
 .cs-sub {
@@ -345,11 +345,11 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
 
 /* Vinyl + tonearm */
 .vinyl-img {
-  position: absolute; width: 280px; right: -28px; top: 10px; z-index: 3;
+  position: absolute; width: clamp(130px, 13vw, 180px); right: -40px; top: 10px; z-index: 3;
   filter: drop-shadow(0 20px 36px rgba(60,40,10,.18));
 }
 .tonearm-img {
-  position: absolute; width: 160px; right: 28px; top: 2px; z-index: 4;
+  position: absolute; width: clamp(76px, 7.5vw, 104px); right: 6px; top: 2px; z-index: 4;
 }
 .vinyl-img.spinning { animation: spin 3s linear infinite; }
 
@@ -645,10 +645,8 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
 
 .dwr-body { flex: 1; overflow-y: auto; padding: 22px 26px 0; }
 .dwr-body::-webkit-scrollbar { width: 3px; }
-.guide-link { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px;
-  padding: 12px 14px; border-radius: 10px; border: 1px solid var(--accent-dim); background: var(--accent-dim);
-  color: var(--accent); font-weight: 700; font-size: 13.5px; text-decoration: none; }
-.guide-link:hover { border-color: var(--accent); }
+.d-guide { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--accent); text-decoration: none; }
+.d-guide:hover { text-decoration: underline; }
 .dwr-body::-webkit-scrollbar-thumb { background: #1E2A3E; border-radius: 2px; }
 
 .dwr-section {
@@ -740,10 +738,6 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
 #save-config:disabled { opacity: .4; cursor: not-allowed; }
 
 /* ══════════════ RESPONSIVE ══════════════ */
-@media (max-width: 1280px) {
-  .app { grid-template-columns: 380px 1fr; }
-  .cs-headline { font-size: 36px; }
-}
 @media (max-width: 900px) {
   body { overflow: auto; }
   .app { grid-template-columns: 1fr; grid-template-rows: auto auto; height: auto; }
@@ -918,7 +912,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
       <div class="bn-icon">▲</div>
       <div style="flex:1">
         <div class="bn-title">Configura el entorno</div>
-        <div class="bn-sub">Necesitas credenciales Soulseek y ruta de descarga. <a href="/static/guia.html#3" target="_blank" style="color:inherit;text-decoration:underline">Ver guía</a></div>
+        <div class="bn-sub">Necesitas credenciales Soulseek y ruta de descarga.</div>
       </div>
       <button class="bn-btn" onclick="openSettings()">Configurar</button>
     </div>
@@ -1165,8 +1159,6 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
   </div>
 
   <div class="dwr-body">
-    <a class="guide-link" href="/static/guia.html#3" target="_blank">📘 Guía de configuración paso a paso <span>→</span></a>
-
     <div class="dwr-section">
       Soulseek
       <div class="slsk-badge disconnected" id="slsk-badge">
@@ -1186,6 +1178,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
         <button type="button" class="d-btn" id="toggle-pass">👁</button>
       </div>
       <div class="d-hint warn">⚠ Si cambias las credenciales, slskd se reconectará automáticamente. Tarda unos segundos.</div>
+      <a class="d-guide" href="/static/guia.html#3" target="_blank">Ver guía de configuración →</a>
     </div>
 
     <hr class="d-divider"/>
@@ -1247,6 +1240,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
       <div class="d-label">Host</div>
       <input class="d-input" type="text" id="cfg-acr-host" placeholder="identify-eu-west-1.acrcloud.com" autocomplete="off" spellcheck="false"/>
       <div class="d-hint">Sin claves se usa Shazam: funciona, pero es bastante más lento.</div>
+      <a class="d-guide" href="/static/guia.html#5" target="_blank">Ver guía de configuración →</a>
     </div>
 
     <div style="height:16px"></div>
