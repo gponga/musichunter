@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.1] - 2026-10-04
+
+### 🔧 Mejoras
+- Los enlaces "Ver guía de configuración" de Ajustes apuntan a `https://arcandj.com/musichunter/guia.html` (#3 Soulseek, #5 ACRCloud). Hay que publicar `static/guia.html` en esa ruta
+
+---
 ## [0.8.0] - 2026-10-04
 
 ### 🔧 Mejoras
