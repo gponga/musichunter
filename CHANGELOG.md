@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0] - 2026-10-04
+
+### ✨ Novedades
+- **Claves de ACRCloud en Ajustes** — nueva sección "Reconocimiento (ACRCloud)" con access key, access secret (enmascarado, igual que la contraseña de Soulseek) y host. Cada usuario usa sus propias claves; sin claves se usa Shazam. Nuevo campo `acrcloud_host` en `AppConfig`, pasado como `TRACKLISTIFY_ACRCLOUD_HOST`
+
+### 🏁 Punto de retomada
+> La app ya se puede compartir: cada persona mete su cuenta de Soulseek y sus claves de ACRCloud en Ajustes. Pendiente: probar en un Mac limpio y medir un análisis de 1 h con ACRCloud.
+
+---
 ## [0.4.3] - 2026-10-03
 
 ### 🐛 Correcciones

@@ -121,6 +121,9 @@ class ConfigUpdate(BaseModel):
     quality_fallback: bool | None = None
     slsk_username: str | None = None
     slsk_password: str | None = None
+    acrcloud_access_key: str | None = None
+    acrcloud_access_secret: str | None = None
+    acrcloud_host: str | None = None
 
 
 @app.put("/api/config")

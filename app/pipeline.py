@@ -364,6 +364,7 @@ async def _run_tracklistify(url: str, emit: Emit, config: AppConfig) -> tuple[li
     if config.acrcloud_access_key and config.acrcloud_access_secret:
         env["TRACKLISTIFY_ACRCLOUD_ACCESS_KEY"] = config.acrcloud_access_key
         env["TRACKLISTIFY_ACRCLOUD_ACCESS_SECRET"] = config.acrcloud_access_secret
+        env["TRACKLISTIFY_ACRCLOUD_HOST"] = config.acrcloud_host
         env["TRACKLISTIFY_PRIMARY_PROVIDER"] = "acrcloud"
     # Ajustes para electrónica (los que tenía la versión Docker): segmentos de 120s,
     # confianza mínima 75% (menos falsos positivos), dedup del mismo tema en 100s.

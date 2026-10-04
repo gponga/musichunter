@@ -1194,6 +1194,25 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
       </div>
     </div>
 
+    <hr class="d-divider"/>
+    <div class="dwr-section" style="margin-bottom:14px">Reconocimiento (ACRCloud)</div>
+
+    <div class="d-field">
+      <div class="d-label">Access key</div>
+      <input class="d-input" type="text" id="cfg-acr-key" placeholder="De tu proyecto en console.acrcloud.com" autocomplete="off" spellcheck="false"/>
+    </div>
+
+    <div class="d-field">
+      <div class="d-label">Access secret</div>
+      <input class="d-input" type="password" id="cfg-acr-secret" placeholder="••••••••" autocomplete="new-password"/>
+    </div>
+
+    <div class="d-field">
+      <div class="d-label">Host</div>
+      <input class="d-input" type="text" id="cfg-acr-host" placeholder="identify-eu-west-1.acrcloud.com" autocomplete="off" spellcheck="false"/>
+      <div class="d-hint">Sin claves se usa Shazam: funciona, pero es bastante más lento.</div>
+    </div>
+
     <div style="height:16px"></div>
   </div>
 
@@ -1374,6 +1393,11 @@ async function loadConfig() {
       t.classList.toggle('active', String(t.dataset.q) === String(cfg.quality || 320));
     });
     document.getElementById('cfg-fallback').checked = cfg.quality_fallback !== false;
+    document.getElementById('cfg-acr-key').value = cfg.acrcloud_access_key || '';
+    document.getElementById('cfg-acr-secret').value = '';
+    document.getElementById('cfg-acr-secret').placeholder = cfg.acrcloud_access_secret === '***'
+      ? '(guardado — déjalo vacío para no cambiarlo)' : 'Introduce tu access secret';
+    document.getElementById('cfg-acr-host').value = cfg.acrcloud_host || '';
     updateQualityVisibility();
   } catch(e) {}
 }
@@ -1427,8 +1451,12 @@ document.getElementById('save-config').onclick = async () => {
     quality:          qActive   ? parseInt(qActive.dataset.q) : 320,
     quality_fallback: document.getElementById('cfg-fallback').checked,
     slsk_username:    document.getElementById('cfg-slsk-user').value.trim(),
+    acrcloud_access_key: document.getElementById('cfg-acr-key').value.trim(),
+    acrcloud_host:    document.getElementById('cfg-acr-host').value.trim() || 'identify-eu-west-1.acrcloud.com',
   };
   if (passVal) body.slsk_password = passVal;
+  const acrSecret = document.getElementById('cfg-acr-secret').value.trim();
+  if (acrSecret) body.acrcloud_access_secret = acrSecret;
   const btn = document.getElementById('save-config');
   btn.disabled = true; btn.textContent = 'Guardando…';
   await fetch('/api/config', {

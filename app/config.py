@@ -31,6 +31,7 @@ class AppConfig:
     slsk_password: str = ""
     acrcloud_access_key: str = ""
     acrcloud_access_secret: str = ""
+    acrcloud_host: str = "identify-eu-west-1.acrcloud.com"
 
     @classmethod
     def load(cls) -> "AppConfig":
