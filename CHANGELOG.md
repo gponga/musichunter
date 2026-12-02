@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.4] - 2026-12-02
+
+### ✨ Novedades
+- **Actualización a pantalla completa**: cuando hay versión nueva, una ventana cubre la app con el resumen de mejoras y el botón Actualizar. Solo se puede saltar si la instalación no es posible o falla
+- El resumen incluye las novedades de todas las versiones posteriores a la instalada
+
+---
 ## [0.9.3] - 2026-12-02
 
 ### 🔧 Mejoras
@@ -15,8 +22,9 @@
 ## [0.9.1] - 2026-12-02
 
 ### ✨ Novedades
-- **Compartir en Soulseek es opcional**: nuevo interruptor en Ajustes para desactivarlo. Viene activado por defecto, como en versiones anteriores. Ajustes muestra qué carpetas se están compartiendo y cuántos archivos tiene cada una
-- Aviso en Ajustes, guía y web: una cuenta de Soulseek solo admite una conexión a la vez Sin compartir, es posible que no puedas intercambiar archivos con algunos usuarios
+- **Compartir en Soulseek es opcional**: nuevo interruptor en Ajustes para desactivarlo. Viene activado por defecto, como en versiones anteriores. Sin compartir, es posible que no puedas intercambiar archivos con algunos usuarios
+- Ajustes muestra qué carpetas se están compartiendo y cuántos archivos tiene cada una
+- Aviso en Ajustes, guía y web: una cuenta de Soulseek solo admite una conexión a la vez
 
 ---
 ## [0.9.0] - 2026-12-02

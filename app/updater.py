@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -13,6 +14,7 @@ from .config import _data_dir
 
 REPO = "gponga/musichunter"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
+CHANGELOG_URL = f"https://raw.githubusercontent.com/{REPO}/{{tag}}/CHANGELOG.md"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
 BUNDLE_ID = "com.musichunter.app"
 ROOT = Path(__file__).parent.parent
@@ -63,6 +65,17 @@ def parse_release(data: dict, current: str = VERSION) -> dict:
     }
 
 
+def parse_changelog(text: str, current: str, latest: str) -> list[dict]:
+    """Entradas "## [x.y.z]" del CHANGELOG posteriores a la instalada y hasta la nueva."""
+    changes = []
+    for section in re.split(r"^## \[", text, flags=re.M)[1:]:
+        version, _, rest = section.partition("]")
+        if parse_version(current) < parse_version(version) <= parse_version(latest):
+            body = rest.partition("\n")[2]
+            changes.append({"version": version, "notes": re.sub(r"^---$", "", body, flags=re.M).strip()})
+    return changes
+
+
 async def _run(*cmd: str) -> bytes:
     proc = await asyncio.create_subprocess_exec(
         *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
@@ -77,11 +90,24 @@ async def _run(*cmd: str) -> bytes:
     return out
 
 
-async def check() -> dict:
+async def _fetch(url: str) -> bytes:
     # curl del sistema: usa los certificados de macOS y no marca la descarga con cuarentena
-    out = await _run("/usr/bin/curl", "-fsSL", "--max-time", "10",
-                     "-H", "Accept: application/vnd.github+json", API_URL)
-    return parse_release(json.loads(out))
+    return await _run("/usr/bin/curl", "-fsSL", "--max-time", "10", url)
+
+
+async def check() -> dict:
+    release = json.loads(await _fetch(API_URL))
+    info = parse_release(release)
+    info["download_page"] = f"https://github.com/{REPO}/releases/latest"
+    info["changes"] = []
+    if info["available"]:
+        try:
+            text = (await _fetch(CHANGELOG_URL.format(tag=release["tag_name"]))).decode()
+            info["changes"] = parse_changelog(text, info["current"], info["latest"])
+        except Exception:
+            pass  # sin CHANGELOG quedan las notas de la release
+        info["changes"] = info["changes"] or [{"version": info["latest"], "notes": release.get("body") or ""}]
+    return info
 
 
 async def install() -> None:

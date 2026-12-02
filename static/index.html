@@ -115,13 +115,6 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
   padding: 10px 26px; display: none; align-items: flex-start; gap: 10px; flex-shrink: 0;
 }
 #setup-banner.show { display: flex; }
-#update-banner {
-  background: rgba(245,193,46,.08); border: 1px solid rgba(245,193,46,.25); border-radius: 12px;
-  margin: 0 26px 16px; padding: 10px 14px; display: none; align-items: center; gap: 10px; flex-shrink: 0;
-  font-size: 12.5px; color: var(--text);
-}
-#update-banner.show { display: flex; }
-#update-banner .bn-btn { background: var(--accent); color: #1A1306; }
 .bn-icon { color: var(--err); font-size: 11px; font-weight: 800; margin-top: 2px; flex-shrink: 0; }
 .bn-title { font-weight: 700; font-size: 12px; color: #ffb5b0; }
 .bn-sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
@@ -871,6 +864,33 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
   background: #2A3043;
 }
 /* ── Tour de bienvenida ─────────────────────────────────────────── */
+#update-modal {
+  position: fixed; inset: 0; z-index: 2000; display: none; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(5,9,18,.88); backdrop-filter: blur(6px);
+}
+#update-modal.show { display: flex; }
+.um-card {
+  width: 100%; max-width: 560px; max-height: 100%; display: flex; flex-direction: column;
+  background: var(--card); border: 1px solid rgba(245,193,46,.3); border-radius: 20px; padding: 28px;
+  color: var(--text2); box-shadow: 0 30px 80px rgba(0,0,0,.6);
+}
+.um-kicker { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.um-card h2 { font-family: var(--head); font-size: 26px; color: var(--text); margin: 8px 0 16px; }
+.um-notes {
+  flex: 1; min-height: 80px; overflow-y: auto; background: var(--bg); border: 1px solid var(--bd);
+  border-radius: 12px; padding: 6px 16px 14px; font-size: 13px; line-height: 1.55;
+}
+.um-notes h3 { font-size: 13px; color: var(--accent); margin: 12px 0 4px; }
+.um-notes h4 { font-size: 12.5px; color: var(--text); margin: 8px 0 4px; }
+.um-notes ul { padding-left: 18px; }
+.um-notes li { margin: 4px 0; }
+.um-notes strong { color: var(--text); }
+.um-notes code { font-family: var(--mono); font-size: 11.5px; word-break: break-all; }
+#um-status { font-size: 12.5px; color: var(--muted); margin-top: 14px; min-height: 18px; }
+#um-alt { display: none; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 12.5px; }
+#um-alt.show { display: flex; }
+#um-alt a { color: var(--accent); }
+#um-skip { background: none; border: none; color: var(--muted); cursor: pointer; font: inherit; text-decoration: underline; }
 #tour { position: fixed; inset: 0; z-index: 1000; display: none; }
 #tour.on { display: block; }
 #tour-block { position: absolute; inset: 0; }
@@ -949,14 +969,6 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M7.5 10c3-1 6.5-.6 9 .9M7.5 13c2.5-.7 5.3-.4 7.5.9M8 16c2-.5 4-.3 5.5.6"/></svg>
         Spotify
       </button>
-    </div>
-
-    <div id="update-banner">
-      <div style="flex:1">
-        <div style="font-weight:800">Hay una versión nueva: <span id="update-version"></span></div>
-        <div class="bn-sub" id="update-sub">Se descarga, se instala y la app se vuelve a abrir.</div>
-      </div>
-      <button class="bn-btn" id="update-btn">Actualizar</button>
     </div>
 
     <!-- Input section -->
@@ -1298,6 +1310,20 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
   </div>
 </div>
 
+<div id="update-modal" role="dialog" aria-modal="true" aria-labelledby="um-title">
+  <div class="um-card">
+    <div class="um-kicker">Actualización disponible</div>
+    <h2 id="um-title">musicHunter <span id="um-version"></span></h2>
+    <div class="um-notes" id="um-notes" tabindex="0"></div>
+    <div id="um-status" aria-live="polite"></div>
+    <button class="cta-btn" id="um-btn">Actualizar</button>
+    <div id="um-alt">
+      <a id="um-manual" href="#" target="_blank">Descargar manualmente</a>
+      <button type="button" id="um-skip">Continuar sin actualizar</button>
+    </div>
+  </div>
+</div>
+
 <div id="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title">
   <div id="tour-block"></div>
   <div id="tour-spot"></div>
@@ -1460,25 +1486,55 @@ document.querySelectorAll('#dl-source-tabs .seg-tab').forEach(tab => {
 });
 
 // ── Actualizador ──────────────────────────────────────────────────────
-fetch('/api/update').then(r => r.json()).then(u => {
-  if (!u.available) return;
-  document.getElementById('update-version').textContent = 'v' + u.latest;
-  const btn = document.getElementById('update-btn');
-  const sub = document.getElementById('update-sub');
-  if (u.blocker) { sub.textContent = u.blocker; btn.style.display = 'none'; }
+// Notas de release (markdown simple) → HTML. Se escapa todo antes de dar formato.
+function notesHtml(md) {
+  const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  let html = '', list = false;
+  for (const raw of md.split('\n')) {
+    const line = raw.trim();
+    const item = line.startsWith('- ');
+    if (list && !item) { html += '</ul>'; list = false; }
+    if (!line || line === '---') continue;
+    if (item) { if (!list) { html += '<ul>'; list = true; } html += `<li>${inline(line.slice(2))}</li>`; }
+    else if (line.startsWith('#')) html += `<h4>${inline(line.replace(/^#+\s*/, ''))}</h4>`;
+    else html += `<p>${inline(line)}</p>`;
+  }
+  return html + (list ? '</ul>' : '');
+}
+
+function showUpdate(u) {
+  const modal = document.getElementById('update-modal');
+  const btn = document.getElementById('um-btn');
+  const status = document.getElementById('um-status');
+  const alt = document.getElementById('um-alt');
+  const app = document.querySelector('.app');
+  document.getElementById('um-version').textContent = 'v' + u.latest;
+  document.getElementById('um-notes').innerHTML = (u.changes || [])
+    .map(c => `<h3>Versión ${esc(c.version)}</h3>${notesHtml(c.notes)}`).join('');
+  document.getElementById('um-manual').href = u.download_page;
+  // La actualización es obligatoria; solo si no se puede instalar se ofrece salir del paso
+  const fail = msg => { status.textContent = msg; alt.classList.add('show'); };
+  document.getElementById('um-skip').onclick = () => { modal.classList.remove('show'); app.inert = false; };
+  if (u.blocker) { btn.style.display = 'none'; fail(u.blocker); }
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = 'Actualizando…';
-    sub.textContent = 'Descargando. No cierres la app.';
+    alt.classList.remove('show');
+    status.textContent = 'Descargando (unos 300 MB). No cierres la app.';
     try {
       const res = await fetch('/api/update', { method: 'POST', headers: { 'X-MusicHunter': '1' } });
       if (!res.ok) throw new Error((await res.json()).detail || 'Error desconocido');
-      sub.textContent = 'Reiniciando…';
+      status.textContent = 'Instalada. Reiniciando…';
     } catch (e) {
-      sub.textContent = e.message; btn.disabled = false; btn.textContent = 'Reintentar';
+      btn.disabled = false; btn.textContent = 'Reintentar';
+      fail(e.message);
     }
   };
-  document.getElementById('update-banner').classList.add('show');
-}).catch(() => {});
+  modal.classList.add('show');
+  app.inert = true;
+  (u.blocker ? document.getElementById('um-skip') : btn).focus();
+}
+
+fetch('/api/update').then(r => r.json()).then(u => { if (u.available) showUpdate(u); }).catch(() => {});
 
 // Show/hide URL clear button
 document.getElementById('url-input').addEventListener('input', function() {

@@ -22,6 +22,11 @@ class UpdaterTest(unittest.TestCase):
         data = release("v9.0.0", "https://example.com/musicHunter.dmg")
         self.assertFalse(updater.parse_release(data, "0.9.0")["available"])
 
+    def test_changelog_lists_every_newer_version(self):
+        text = "# C\n\n## [0.10.1] - x\n- futura\n\n## [0.10.0] - x\n- b\n\n---\n## [0.9.2]\n- a\n\n## [0.9.0]\n- vieja\n"
+        changes = updater.parse_changelog(text, "0.9.0", "0.10.0")
+        self.assertEqual(changes, [{"version": "0.10.0", "notes": "- b"}, {"version": "0.9.2", "notes": "- a"}])
+
     def test_bundle_detection_and_blockers(self):
         self.assertIsNone(updater.app_bundle(Path("/x/repo")))
         self.assertEqual(updater.app_bundle(Path("/x/m.app/Contents/Resources")), Path("/x/m.app"))
