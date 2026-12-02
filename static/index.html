@@ -717,6 +717,13 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
 .tc-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
 .tc-desc { font-size: 11.5px; color: var(--muted); line-height: 1.5; max-width: 240px; }
 
+#share-list {
+  max-height: 150px; overflow-y: auto; background: var(--bg); border: 1px solid var(--bd); border-radius: 11px;
+  padding: 10px 12px; font-size: 11.5px; line-height: 1.5; color: var(--muted);
+}
+.sh-row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.sh-path { font-family: var(--mono); color: var(--text2); word-break: break-all; }
+.sh-count { white-space: nowrap; }
 .toggle { position: relative; width: 46px; height: 27px; flex-shrink: 0; }
 .toggle input { opacity: 0; width: 0; height: 0; }
 .toggle-slider {
@@ -1197,6 +1204,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
         <input class="d-input" type="password" id="cfg-slsk-pass" placeholder="••••••••" autocomplete="new-password"/>
         <button type="button" class="d-btn" id="toggle-pass">👁</button>
       </div>
+      <div class="d-hint warn">⚠ Soulseek solo permite una conexión por cuenta: mientras musicHunter la use, no podrás usar esa misma cuenta en otra aplicación de Soulseek.</div>
       <div class="d-hint warn">⚠ Si cambias las credenciales, slskd se reconectará automáticamente. Tarda unos segundos.</div>
       <a class="d-guide" href="https://arcandj.com/musichunter/guia.html#3" target="_blank">Ver guía de configuración →</a>
     </div>
@@ -1228,6 +1236,24 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
         <button class="seg-tab" data-q="192">192</button>
         <button class="seg-tab active" data-q="320">320 <span style="font-size:10px;font-weight:600">kbps</span></button>
       </div>
+    </div>
+
+    <div class="d-field" style="margin-top:4px">
+      <div class="toggle-card">
+        <div class="tc-labels">
+          <span class="tc-title">Compartir en Soulseek</span>
+          <span class="tc-desc">Activado, otros usuarios pueden ver y descargar todo lo que haya en tu carpeta de descargas. Desactivado, es posible que no puedas intercambiar archivos con algunos usuarios.</span>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="cfg-share" aria-label="Compartir en Soulseek" checked/>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="d-field">
+      <div class="d-label">Carpetas que se están compartiendo</div>
+      <div id="share-list" aria-live="polite">Comprobando…</div>
     </div>
 
     <div class="d-field" style="margin-top:4px">
@@ -1464,6 +1490,19 @@ function openSettings() {
   document.getElementById('overlay').classList.add('open');
   loadConfig();
   checkSlskdConnection();
+  loadShares();
+}
+
+async function loadShares() {
+  const box = document.getElementById('share-list');
+  try {
+    const s = await fetch('/api/shares').then(r => r.json());
+    if (!s.running) { box.textContent = 'Soulseek no está en marcha: ahora mismo no se comparte nada.'; return; }
+    if (!s.folders.length) { box.textContent = 'No se está compartiendo ninguna carpeta.'; return; }
+    box.innerHTML = s.folders.map(f =>
+      `<div class="sh-row"><span class="sh-path">${esc(f.path)}</span><span class="sh-count">${f.files} ${f.files === 1 ? 'archivo' : 'archivos'}</span></div>`
+    ).join('') + '<div style="margin-top:6px">Lista del último escaneo de Soulseek.</div>';
+  } catch(e) { box.textContent = 'No se pudo consultar lo compartido.'; }
 }
 function closeSettings() {
   document.getElementById('settings-drawer').classList.remove('open');
@@ -1500,6 +1539,7 @@ async function loadConfig() {
       t.classList.toggle('active', String(t.dataset.q) === String(cfg.quality || 320));
     });
     document.getElementById('cfg-fallback').checked = cfg.quality_fallback !== false;
+    document.getElementById('cfg-share').checked = cfg.slsk_share !== false;
     document.getElementById('cfg-acr-key').value = cfg.acrcloud_access_key || '';
     document.getElementById('cfg-acr-secret').value = '';
     document.getElementById('cfg-acr-secret').placeholder = cfg.acrcloud_access_secret === '***'
@@ -1557,6 +1597,7 @@ document.getElementById('save-config').onclick = async () => {
     format:           fmtActive ? fmtActive.dataset.fmt : 'mp3',
     quality:          qActive   ? parseInt(qActive.dataset.q) : 320,
     quality_fallback: document.getElementById('cfg-fallback').checked,
+    slsk_share:       document.getElementById('cfg-share').checked,
     slsk_username:    document.getElementById('cfg-slsk-user').value.trim(),
     acrcloud_access_key: document.getElementById('cfg-acr-key').value.trim(),
     acrcloud_host:    document.getElementById('cfg-acr-host').value.trim() || 'identify-eu-west-1.acrcloud.com',
@@ -1579,6 +1620,7 @@ document.getElementById('save-config').onclick = async () => {
     btn.disabled = false;
   }, 2500);
   setTimeout(() => { checkConfigStatus(); checkSlskdConnection(); }, 600);
+  setTimeout(loadShares, 8000);  // slskd tarda en reiniciar y escanear
 };
 
 // ── Config status ─────────────────────────────────────────────────────

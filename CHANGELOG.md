@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1] - 2026-12-02
+
+### ✨ Novedades
+- **Compartir en Soulseek es opcional**: nuevo interruptor en Ajustes para desactivarlo. Viene activado por defecto, como en versiones anteriores. Ajustes muestra qué carpetas se están compartiendo y cuántos archivos tiene cada una
+- Aviso en Ajustes, guía y web: una cuenta de Soulseek solo admite una conexión a la vez Sin compartir, es posible que no puedas intercambiar archivos con algunos usuarios
+
+---
 ## [0.9.0] - 2026-12-02
 
 ### ✨ Novedades

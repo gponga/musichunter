@@ -40,7 +40,27 @@ def find_slskd() -> Path | None:
     return Path(found) if found else None
 
 
-async def start(username: str, password: str, downloads_dir: str):
+def build_env(username: str, password: str, downloads_dir: str, data_dir: Path, share: bool) -> dict:
+    env = os.environ.copy()
+    env.pop("SLSKD_SHARED_DIR", None)  # solo se comparte si el usuario lo activa
+    env.update({
+        "SLSKD_SLSK_USERNAME": username,
+        "SLSKD_SLSK_PASSWORD": password,
+        "SLSKD_DOWNLOADS_DIR": downloads_dir,
+        "SLSKD_APP_DIR": str(data_dir),
+        "SLSKD_HTTP_PORT": "5030",
+        "SLSKD_NO_HTTPS": "true",
+        # Login del panel web aleatorio: anula el slskd/slskd por defecto
+        "SLSKD_USERNAME": secrets.token_hex(8),
+        "SLSKD_PASSWORD": secrets.token_urlsafe(24),
+        "SLSKD_CONFIG": str(data_dir / "slskd.yml"),
+    })
+    if share:
+        env["SLSKD_SHARED_DIR"] = downloads_dir
+    return env
+
+
+async def start(username: str, password: str, downloads_dir: str, share: bool = False):
     global _proc
     if _proc and _proc.returncode is None:
         return  # ya está corriendo
@@ -58,20 +78,7 @@ async def start(username: str, password: str, downloads_dir: str):
     data_dir.mkdir(parents=True, exist_ok=True)
     Path(downloads_dir).mkdir(parents=True, exist_ok=True)
 
-    env = os.environ.copy()
-    env.update({
-        "SLSKD_SLSK_USERNAME": username,
-        "SLSKD_SLSK_PASSWORD": password,
-        "SLSKD_DOWNLOADS_DIR": downloads_dir,
-        "SLSKD_SHARED_DIR": downloads_dir,
-        "SLSKD_APP_DIR": str(data_dir),
-        "SLSKD_HTTP_PORT": "5030",
-        "SLSKD_NO_HTTPS": "true",
-        # Login del panel web aleatorio: anula el slskd/slskd por defecto
-        "SLSKD_USERNAME": secrets.token_hex(8),
-        "SLSKD_PASSWORD": secrets.token_urlsafe(24),
-        "SLSKD_CONFIG": str(data_dir / "slskd.yml"),
-    })
+    env = build_env(username, password, downloads_dir, data_dir, share)
 
     # slskd escucha en todas las interfaces y no permite limitar su web a 127.0.0.1,
     # así que la protección es la API key restringida a localhost (cidr).
@@ -106,7 +113,21 @@ async def stop():
     _proc = None
 
 
-async def restart(username: str, password: str, downloads_dir: str):
+async def restart(username: str, password: str, downloads_dir: str, share: bool = False):
     await stop()
     await asyncio.sleep(1)
-    await start(username, password, downloads_dir)
+    await start(username, password, downloads_dir, share)
+
+
+def summarize_shares(shares: dict, contents: list) -> list[dict]:
+    """Respuesta de slskd (/shares y /shares/contents) → carpetas reales del Mac con su nº de archivos."""
+    roots = {s["remotePath"]: s["localPath"] for s in shares.get("local", []) if not s.get("isExcluded")}
+    folders = []
+    for directory in contents:
+        alias, *rest = directory["name"].split("\\")
+        if alias in roots:
+            folders.append({"path": "/".join([roots[alias], *rest]), "files": len(directory.get("files") or [])})
+    # una carpeta raíz sin archivos sueltos puede no venir en contents: se muestra igualmente
+    listed = {f["path"] for f in folders}
+    folders += [{"path": path, "files": 0} for path in roots.values() if path not in listed]
+    return sorted(folders, key=lambda f: f["path"].lower())

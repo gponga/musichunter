@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
     config = AppConfig.load()
     if config.slsk_username and config.slsk_password:
         await slskd_manager.start(
-            config.slsk_username, config.slsk_password, config.download_path,
+            config.slsk_username, config.slsk_password, config.download_path, config.slsk_share,
         )
     yield
     await slskd_manager.stop()
@@ -138,6 +138,25 @@ async def slskd_status():
     return {"connected": connected}
 
 
+@app.get("/api/shares")
+async def shared_folders():
+    """Lo que slskd está ofreciendo ahora mismo (no lo que dicen los ajustes)."""
+    config = AppConfig.load()
+    try:
+        import aiohttp
+        async with aiohttp.ClientSession(
+            headers={"X-API-Key": slskd_manager.API_KEY},
+            timeout=aiohttp.ClientTimeout(total=5), raise_for_status=True,
+        ) as session:
+            async with session.get(f"{config.slskd_url}/api/v0/shares") as resp:
+                shares = await resp.json()
+            async with session.get(f"{config.slskd_url}/api/v0/shares/contents") as resp:
+                contents = await resp.json()
+    except Exception:
+        return {"running": False, "folders": []}
+    return {"running": True, "folders": slskd_manager.summarize_shares(shares, contents)}
+
+
 class ConfigUpdate(BaseModel):
     download_path: str | None = None
     format: str | None = None
@@ -145,6 +164,7 @@ class ConfigUpdate(BaseModel):
     quality_fallback: bool | None = None
     slsk_username: str | None = None
     slsk_password: str | None = None
+    slsk_share: bool | None = None
     acrcloud_access_key: str | None = None
     acrcloud_access_secret: str | None = None
     acrcloud_host: str | None = None
@@ -156,9 +176,10 @@ async def update_config(body: ConfigUpdate):
     config = AppConfig.load()
     updates = body.model_dump(exclude_none=True)
 
-    # slskd needs restart if credentials or its downloads dir changed
+    # slskd needs restart if credentials, its downloads dir or sharing changed
     creds_changed = (
         ("download_path" in updates and updates["download_path"] != config.download_path)
+        or ("slsk_share" in updates and updates["slsk_share"] != config.slsk_share)
         or ("slsk_username" in updates and updates["slsk_username"] != config.slsk_username)
         or ("slsk_password" in updates and updates["slsk_password"] not in ("", "***", config.slsk_password))
     )
@@ -180,7 +201,7 @@ async def _restart_slskd(config: AppConfig):
     """Reinicia slskd con las nuevas credenciales."""
     try:
         await slskd_manager.restart(
-            config.slsk_username, config.slsk_password, config.download_path,
+            config.slsk_username, config.slsk_password, config.download_path, config.slsk_share,
         )
     except Exception as e:
         logger.error(f"Failed to restart slskd: {e}")
