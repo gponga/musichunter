@@ -27,6 +27,7 @@ cp -R bin/slskd bin/wwwroot "$RES/bin/"
 unzip -oq "$CACHE/ffmpeg.zip" -d "$RES/bin"
 unzip -oq "$CACHE/ffprobe.zip" -d "$RES/bin"
 cp assets/AppIcon.icns "$RES/"
+cp -R licencias "$RES/"
 find "$RES" -name "__pycache__" -prune -exec rm -rf {} + -o -name ".DS_Store" -delete
 
 echo "▶ Python embebido + dependencias (mismas versiones que .venv)"
@@ -100,6 +101,7 @@ rm -rf "$STAGE" && mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 cp static/guia.html "$STAGE/Importante - Guía de Instalación.html"
+cp -R licencias "$STAGE/Licencias"
 hdiutil create -quiet -volname "musicHunter" -srcfolder "$STAGE" -format UDZO "dist/musicHunter-$VERSION.dmg"
 
 du -sh "$APP" "dist/musicHunter-$VERSION.dmg"

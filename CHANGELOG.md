@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.3] - 2026-12-02
+
+### 🔧 Mejoras
+- Licencias de los programas incluidos: FFmpeg (GPL-3.0) y slskd (AGPL-3.0), con enlaces a su código fuente, en la carpeta `licencias/`, dentro de la app y del .dmg, y enlazadas desde Ajustes y la web
+
+---
 ## [0.9.2] - 2026-12-02
 
 ### 🔧 Mejoras
