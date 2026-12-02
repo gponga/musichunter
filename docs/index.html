@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>musicHunter — saca el tracklist de cualquier sesión</title>
+<meta name="description" content="App para Mac que identifica los temas de una sesión, genera el tracklist y los descarga.">
+<meta property="og:title" content="musicHunter">
+<meta property="og:description" content="Pega el enlace de una sesión y obtén su tracklist. App para Mac con Apple Silicon.">
+<meta property="og:image" content="https://gponga.github.io/musichunter/assets/app-analisis.jpg">
+<link rel="icon" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Manrope:wght@400;500;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --accent: #F5C12E; --bg: #0B1322; --card: #111B2A; --cream: #FCF3E6; --ink: #1B2236;
+  --bd: rgba(255,255,255,.09); --text: #EDEFF3; --text2: #CDD3DF; --muted: #939DB2;
+  --font: 'Manrope', -apple-system, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --head: 'Archivo Black', -apple-system, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--font); background: var(--bg); color: var(--text2); font-size: 17px; line-height: 1.65; overflow-x: hidden; }
+img { display: block; max-width: 100%; }
+a { color: var(--accent); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+h1, h2 { font-family: var(--head); color: var(--text); line-height: 1.08; text-transform: uppercase; text-wrap: balance; }
+h2 { font-size: clamp(28px, 4vw, 42px); margin-bottom: 14px; }
+h3 { color: var(--text); font-size: 18px; margin-bottom: 6px; }
+.kicker { font: 700 12px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
+.lead { max-width: 56ch; color: var(--muted); }
+
+nav { display: flex; align-items: center; gap: 12px; padding-top: 22px; padding-bottom: 22px; }
+nav .logo { width: 36px; height: 36px; background: var(--accent); border-radius: 50%; padding: 6px; }
+nav b { color: var(--text); font-size: 19px; }
+nav .links { margin-left: auto; display: flex; gap: 22px; font-size: 14px; font-weight: 700; }
+nav .links a { color: var(--text2); text-decoration: none; }
+nav .links a:hover { color: var(--accent); }
+
+.hero { position: relative; padding-top: 56px; padding-bottom: 48px; }
+.hero h1 { font-size: clamp(40px, 7.4vw, 82px); max-width: 11ch; position: relative; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.hero .lead { font-size: 19px; margin-top: 22px; position: relative; max-width: 48ch; }
+.vinyl { position: absolute; width: clamp(260px, 36vw, 420px); right: -60px; top: 20px; animation: spin 18s linear infinite; pointer-events: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .vinyl { animation: none; } html { scroll-behavior: auto; } }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 32px; position: relative; }
+.btn { display: inline-block; background: var(--accent); color: #1A1306; font-weight: 800; text-decoration: none;
+  padding: 17px 30px; border-radius: 14px; box-shadow: 0 14px 34px rgba(245,193,46,.25); }
+.btn:hover { filter: brightness(1.07); }
+.req { font: 400 13px var(--mono); color: var(--muted); }
+
+.shot { border-radius: 16px; border: 1px solid var(--bd); box-shadow: 0 34px 80px rgba(0,0,0,.5); width: 100%; height: auto; position: relative; }
+section { padding-top: 84px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-top: 34px; }
+.card { background: var(--card); border: 1px solid var(--bd); border-radius: 16px; padding: 24px; font-size: 15px; }
+.card .n { font: 700 12px var(--mono); color: var(--accent); display: block; margin-bottom: 14px; letter-spacing: .12em; }
+
+.split { display: grid; grid-template-columns: 1fr 1.35fr; gap: 40px; align-items: center; }
+
+.cream { background: var(--cream); color: #4A5166; margin-top: 90px; padding: 72px 0 80px; }
+.cream h2, .cream h3 { color: var(--ink); }
+.cream .kicker { color: #8F6B00; }
+.cream a { color: #7A5B00; font-weight: 700; }
+.steps { list-style: none; counter-reset: s; display: grid; gap: 22px; margin-top: 34px; max-width: 720px; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 18px; }
+.steps li::before { content: counter(s); width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--ink);
+  font: 400 17px var(--head); display: grid; place-items: center; }
+.note { margin-top: 38px; max-width: 720px; border-left: 4px solid var(--accent); padding: 4px 0 4px 18px; font-size: 15px; }
+
+footer { padding-top: 34px; padding-bottom: 46px; font-size: 13px; color: var(--muted); }
+
+@media (max-width: 760px) {
+  nav .links a:not(:last-child) { display: none; }
+  .vinyl { opacity: .2; right: -120px; }
+  .split { grid-template-columns: 1fr; }
+  section { padding-top: 60px; }
+}
+</style>
+</head>
+<body>
+
+<nav class="wrap">
+  <img class="logo" src="assets/logo.png" alt="">
+  <b>musicHunter</b>
+  <div class="links">
+    <a href="#modos">Modos</a>
+    <a href="#instalar">Instalación</a>
+    <a href="https://github.com/gponga/musichunter">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero wrap">
+  <img class="vinyl" src="assets/vinyl.png" alt="">
+  <p class="kicker">App para Mac</p>
+  <h1>¿Qué tema está <em>sonando?</em></h1>
+  <p class="lead">Pega el enlace de una sesión. musicHunter identifica los temas, escribe el tracklist con su minuto y busca los archivos para descargarlos.</p>
+  <div class="actions">
+    <a class="btn" href="https://github.com/gponga/musichunter/releases/latest">Descargar para Mac</a>
+    <span class="req">Solo Apple Silicon (M1 o posterior) · macOS 12+</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <img class="shot" src="assets/app-analisis.jpg" width="1800" height="1157" alt="musicHunter analizando una sesión de ejemplo: tracklist identificado y descargas en curso">
+</div>
+
+<section class="wrap">
+  <p class="kicker">Cómo funciona</p>
+  <h2>De un enlace a una carpeta</h2>
+  <div class="grid">
+    <div class="card"><span class="n">01 · AUDIO</span><h3>Descarga la sesión</h3>Desde YouTube, SoundCloud o Mixcloud.</div>
+    <div class="card"><span class="n">02 · HUELLA</span><h3>Identifica los temas</h3>Analiza el audio por fragmentos con ACRCloud o Shazam.</div>
+    <div class="card"><span class="n">03 · BÚSQUEDA</span><h3>Busca cada archivo</h3>En Soulseek, en MP3, FLAC o WAV. También puede usar YouTube.</div>
+    <div class="card"><span class="n">04 · CARPETA</span><h3>Lo deja ordenado</h3>Una carpeta por sesión, con los temas numerados y un tracklist.txt.</div>
+  </div>
+</section>
+
+<section class="wrap" id="modos">
+  <p class="kicker">Modos</p>
+  <h2>Elige hasta dónde llegar</h2>
+  <div class="grid">
+    <div class="card"><h3>Análisis completo</h3>Identifica los temas de una sesión y los descarga.</div>
+    <div class="card"><h3>Solo tracklist</h3>Genera la lista sin descargar los temas.</div>
+    <div class="card"><h3>Descargar</h3>Pega tu propio tracklist, o un enlace directo para bajar ese audio.</div>
+    <div class="card"><h3>Spotify</h3>Pega una canción, playlist o álbum: la app lee la lista y busca cada tema en Soulseek o YouTube.</div>
+  </div>
+</section>
+
+<section class="wrap split">
+  <div>
+    <p class="kicker">Enlace directo</p>
+    <h2>¿Solo quieres un archivo?</h2>
+    <p class="lead">En la pestaña Descargar, pega el enlace y la app guarda ese audio en tu carpeta, en el formato que hayas elegido. Cuando hay una versión nueva de musicHunter, te avisa y se actualiza con un botón.</p>
+  </div>
+  <img class="shot" src="assets/app-enlace.jpg" width="1800" height="1157" loading="lazy" alt="Pestaña Descargar con la opción de enlace directo">
+</section>
+
+<div class="cream" id="instalar">
+  <div class="wrap">
+    <p class="kicker">Instalación</p>
+    <h2>En marcha en cuatro pasos</h2>
+    <ol class="steps">
+      <li><div><h3>Descarga el .dmg</h3>Desde la <a href="https://github.com/gponga/musichunter/releases/latest">última versión</a>, y arrastra musicHunter a Aplicaciones.</div></li>
+      <li><div><h3>Permite abrirla</h3>La app no está firmada con una cuenta de desarrollador de Apple, así que macOS la bloquea la primera vez. La <a href="guia.html">guía de instalación</a> explica cómo autorizarla.</div></li>
+      <li><div><h3>Configura tu cuenta</h3>En Ajustes, pon tu usuario de Soulseek y elige la carpeta de descargas.</div></li>
+      <li><div><h3>Añade ACRCloud (opcional)</h3>Con tus propias claves la identificación usa ACRCloud. Sin ellas usa Shazam, que es más lento.</div></li>
+    </ol>
+    <p class="note"><strong>Tu carpeta de descargas se comparte.</strong> Mientras la app está abierta con tu cuenta de Soulseek, otros usuarios de esa red pueden ver y descargar lo que haya en la carpeta que elijas y en sus subcarpetas. Usa una carpeta dedicada, nunca tu biblioteca ni documentos personales.</p>
+    <p class="note"><strong>Úsala con música que tengas derecho a descargar.</strong> Respeta los derechos de autor y las condiciones de cada servicio. La identificación es automática y puede equivocarse: revisa el tracklist.</p>
+  </div>
+</div>
+
+<footer class="wrap">
+  musicHunter funciona solo en Mac con Apple Silicon. No está afiliada a YouTube, SoundCloud, Mixcloud, Spotify, Soulseek, Shazam ni ACRCloud.
+  Las capturas usan artistas y temas inventados.
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>musicHunter — Guía de instalación</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Página autónoma: se abre desde el DMG (file://) y desde la app. Sin dependencias. */
+:root {
+  --accent: #F5C12E; --bg: #0B1322; --card: #111B2A; --card2: #0E1726;
+  --bd: rgba(255,255,255,.09); --bd2: rgba(255,255,255,.16); --text: #EDEFF3; --text2: #CDD3DF; --muted: #B0B9CC; --dimmer: #7A8498;
+  --warn: #FF6B61;
+  --font: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif; --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --head: 'Archivo Black', -apple-system, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100%; }
+body { font-family: var(--font); font-size: 16px; line-height: 1.6; background: var(--bg); color: var(--text2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; min-height: 100vh; }
+.brand { font-family: var(--head); font-size: 15px; color: var(--text); letter-spacing: .02em; margin-bottom: 18px; }
+.brand span { color: var(--muted); }
+.card { width: 100%; max-width: 600px; background: var(--card); border: 1px solid var(--bd); border-radius: 18px;
+  padding: 30px 32px 24px; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+.progress { display: flex; gap: 6px; margin-bottom: 22px; }
+.progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--bd2); transition: background .2s; }
+.progress i.done { background: var(--accent); }
+.kicker { font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+h1 { font-family: var(--head); font-size: 28px; line-height: 1.2; color: var(--text); margin: 8px 0 14px; }
+.step { display: none; }
+.step.on { display: block; animation: in .25s ease; }
+@keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+ol { padding-left: 22px; margin-top: 12px; }
+li { margin: 8px 0; }
+strong { color: var(--text); }
+a { color: var(--accent); }
+code { font-family: var(--mono); font-size: 13px; background: var(--card2); border: 1px solid var(--bd); border-radius: 6px;
+  padding: 3px 7px; color: var(--text); word-break: break-all; }
+.box { margin-top: 16px; font-size: 14px; color: var(--muted); background: var(--card2); border: 1px solid var(--bd);
+  border-left: 3px solid var(--accent); border-radius: 8px; padding: 10px 14px; }
+.box.warn { border-left-color: var(--warn); }
+.box code { display: block; margin-top: 8px; padding: 8px 10px; user-select: all; }
+details { margin-top: 14px; }
+summary { cursor: pointer; color: var(--text); font-weight: 700; }
+details ul { padding-left: 20px; margin-top: 8px; font-size: 14px; color: var(--muted); }
+.nav { display: flex; align-items: center; gap: 10px; margin-top: 28px; }
+.nav .sp { flex: 1; }
+button { font-family: var(--font); font-size: 15px; font-weight: 700; border-radius: 10px; padding: 11px 20px; cursor: pointer;
+  border: 1px solid var(--bd2); background: transparent; color: var(--muted); }
+button:hover { color: var(--text); border-color: rgba(255,255,255,.3); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #1A1306; }
+button.primary:hover { color: #1A1306; filter: brightness(1.05); }
+button:disabled { visibility: hidden; }
+.hint { margin-top: 14px; font-family: var(--mono); font-size: 11px; color: var(--dimmer); text-align: center; }
+@media (max-width: 520px) { .card { padding: 22px 18px 18px; } h1 { font-size: 23px; } }
+</style>
+</head>
+<body>
+<div class="brand">music<span>Hunter</span></div>
+
+<main class="card">
+  <div class="progress" id="progress"></div>
+
+  <section class="step">
+    <div class="kicker">Paso 1 · Instalar</div>
+    <h1>Arrastra la app a Aplicaciones</h1>
+    <p>En la ventana del instalador verás el icono de <strong>musicHunter</strong> y la carpeta <strong>Aplicaciones</strong>.</p>
+    <ol>
+      <li>Arrastra <strong>musicHunter</strong> encima de <strong>Aplicaciones</strong>.</li>
+      <li>Espera a que termine de copiar (unos segundos).</li>
+    </ol>
+    <div class="box">Necesitas un Mac con chip Apple (M1 o posterior).</div>
+  </section>
+
+  <section class="step">
+    <div class="kicker">Paso 2 · Abrir la primera vez</div>
+    <h1>Desbloquéala en macOS</h1>
+    <p>La app no está firmada por Apple, así que la primera vez macOS la bloquea. Es normal.</p>
+    <ol>
+      <li>Abre <strong>musicHunter</strong> desde Aplicaciones. Saldrá un aviso: pulsa <strong>OK</strong> o <strong>Hecho</strong>.</li>
+      <li>Abre <strong>Ajustes del Sistema → Privacidad y seguridad</strong>.</li>
+      <li>Baja hasta el final y pulsa <strong>"Abrir igualmente"</strong>. Confirma con tu contraseña del Mac.</li>
+    </ol>
+    <details>
+      <summary>¿No aparece "Abrir igualmente"?</summary>
+      <div class="box">Abre la app <strong>Terminal</strong>, pega esta línea, pulsa Intro y vuelve a abrir musicHunter:
+        <code>xattr -cr /Applications/musicHunter.app</code></div>
+    </details>
+  </section>
+
+  <section class="step">
+    <div class="kicker">Paso 3 · Soulseek</div>
+    <h1>Conecta tu cuenta de Soulseek</h1>
+    <p>Soulseek es la red gratuita de la que se descargan los temas.</p>
+    <ol>
+      <li>En la app, pulsa el <strong>engranaje</strong> (arriba a la izquierda) para abrir <strong>Ajustes</strong>.</li>
+      <li>Escribe tu <strong>usuario</strong> y <strong>contraseña</strong> de Soulseek.</li>
+      <li>Pulsa <strong>Guardar ajustes</strong>. En unos segundos verás <strong>Conectado</strong>.</li>
+    </ol>
+    <div class="box">¿No tienes cuenta? Inventa un usuario y una contraseña: si ese usuario no existe, Soulseek lo crea al conectar. Si dice que la contraseña es incorrecta, ese usuario ya es de otra persona.</div>
+  </section>
+
+  <section class="step">
+    <div class="kicker">Paso 4 · Carpeta</div>
+    <h1>Elige dónde guardar la música</h1>
+    <ol>
+      <li>En <strong>Ajustes → Descargas</strong>, pulsa 📁 y elige una carpeta.</li>
+      <li>Elige formato (MP3, FLAC o WAV) y calidad.</li>
+      <li>Pulsa <strong>Guardar ajustes</strong>.</li>
+    </ol>
+    <div class="box warn">Usa una carpeta <strong>solo para música</strong>. Soulseek comparte esa carpeta con otros usuarios (así funciona la red). No elijas tu carpeta personal ni Documentos.</div>
+  </section>
+
+  <section class="step">
+    <div class="kicker">Paso 5 · ACRCloud</div>
+    <h1>Activa el reconocimiento rápido</h1>
+    <p>ACRCloud identifica qué suena en cada parte de una sesión. Sin él la app usa Shazam, que funciona pero tarda unos 20 minutos por hora de sesión.</p>
+    <ol>
+      <li>Crea una cuenta en <a href="https://console.acrcloud.com" target="_blank" rel="noopener">console.acrcloud.com</a> (tiene prueba gratuita).</li>
+      <li>Crea un proyecto de <strong>reconocimiento de audio</strong>. Si pregunta, elige audio <strong>grabado</strong> y la base de datos de música de ACRCloud.</li>
+      <li>Copia sus tres datos: <strong>Host</strong>, <strong>Access Key</strong> y <strong>Access Secret</strong>.</li>
+      <li>Pégalos en <strong>Ajustes → Reconocimiento (ACRCloud)</strong> y pulsa <strong>Guardar ajustes</strong>.</li>
+    </ol>
+    <div class="box">Los menús de ACRCloud pueden llamarse un poco distinto; lo importante es tener esos tres datos.</div>
+  </section>
+
+  <section class="step">
+    <div class="kicker">Paso 6 · Listo</div>
+    <h1>¡Ya puedes cazar música!</h1>
+    <ol>
+      <li>Elige un modo arriba: <strong>Análisis completo</strong>, <strong>Solo tracklist</strong>, <strong>Descargar</strong> o <strong>Spotify</strong> (canción, playlist o álbum).</li>
+      <li>Pega el enlace (YouTube, SoundCloud, Mixcloud o Spotify).</li>
+      <li>Pulsa el botón amarillo.</li>
+    </ol>
+    <div class="box">¿Perdido? El botón <strong>?</strong> junto al engranaje te enseña cada parte de la app.</div>
+    <details>
+      <summary>Si algo falla</summary>
+      <ul>
+        <li><strong>Soulseek "Desconectado":</strong> revisa usuario y contraseña. Cierra cualquier otro programa de Soulseek abierto con la misma cuenta.</li>
+        <li><strong>El análisis tarda mucho:</strong> faltan las claves de ACRCloud (paso 5).</li>
+        <li><strong>No identifica ningún tema:</strong> revisa que las claves de ACRCloud estén bien copiadas, sin espacios.</li>
+        <li><strong>Un tema no aparece:</strong> normal con temas raros; queda apuntado en el <code>tracklist.txt</code> de la sesión.</li>
+        <li><strong>Otro problema:</strong> manda el archivo <code>~/Library/Application Support/musicHunter/musicHunter.log</code> a quien te pasó la app.</li>
+      </ul>
+    </details>
+  </section>
+
+  <div class="nav">
+    <button id="prev">← Anterior</button>
+    <span class="sp"></span>
+    <button class="primary" id="next">Siguiente →</button>
+  </div>
+</main>
+<div class="hint">También puedes usar las flechas ← → del teclado</div>
+
+<script>
+const steps = [...document.querySelectorAll('.step')];
+const progress = document.getElementById('progress');
+steps.forEach(() => progress.appendChild(document.createElement('i')));
+let i = Math.min(Math.max((parseInt(location.hash.slice(1)) || 1) - 1, 0), steps.length - 1);
+
+function show() {
+  steps.forEach((s, n) => s.classList.toggle('on', n === i));
+  [...progress.children].forEach((b, n) => b.classList.toggle('done', n <= i));
+  document.getElementById('prev').disabled = i === 0;
+  document.getElementById('next').textContent = i === steps.length - 1 ? 'Volver al principio' : 'Siguiente →';
+  history.replaceState(null, '', '#' + (i + 1));
+  window.scrollTo(0, 0);
+}
+function go(d) { i = (i + d + steps.length) % steps.length; show(); }
+document.getElementById('next').onclick = () => go(1);
+document.getElementById('prev').onclick = () => go(-1);
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') go(1);
+  if (e.key === 'ArrowLeft' && i > 0) go(-1);
+});
+show();
+</script>
+</body>
+</html>
