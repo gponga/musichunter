@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.2] - 2026-12-02
+
+### 🔧 Mejoras
+- Los enlaces "Ver guía de configuración" apuntan a la guía publicada en GitHub Pages (`https://gponga.github.io/musichunter/guia.html`), que sale del mismo repo
+
+---
 ## [0.9.1] - 2026-12-02
 
 ### ✨ Novedades
