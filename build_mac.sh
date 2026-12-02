@@ -32,8 +32,15 @@ find "$RES" -name "__pycache__" -prune -exec rm -rf {} + -o -name ".DS_Store" -d
 echo "▶ Python embebido + dependencias (mismas versiones que .venv)"
 tar -xzf "$CACHE/python.tar.gz" -C "$RES"   # → $RES/python
 PY="$RES/python/bin/python3"
-.venv/bin/python -m pip freeze 2>/dev/null > build/requirements.lock
-"$PY" -m pip install --no-cache-dir --no-deps -q -r build/requirements.lock
+# pip del Python embebido: el de .venv deja de funcionar cuando Homebrew actualiza expat
+"$PY" -m pip freeze --path .venv/lib/python3.13/site-packages > build/requirements.lock
+[ -s build/requirements.lock ] || { echo "requirements.lock vacío"; exit 1; }
+# tracklistify: su repo de GitHub ya no existe, así que se copia el paquete instalado en .venv
+grep -v '^tracklistify' build/requirements.lock > build/requirements.pip
+"$PY" -m pip install --no-cache-dir --no-deps -q -r build/requirements.pip
+SITE="lib/python3.13/site-packages"
+cp -R .venv/$SITE/tracklistify .venv/$SITE/tracklistify-*.dist-info "$RES/python/$SITE/"
+rm -rf "$RES/python/$SITE/tracklistify/.claude"
 "$PY" -m compileall -q "$RES" >/dev/null || true
 
 # El ejecutable de python vive en Contents/MacOS para que macOS lo trate como la app

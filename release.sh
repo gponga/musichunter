@@ -1,0 +1,15 @@
+#!/bin/bash
+# Publica la versión de VERSION: construye el .dmg y crea la release que lee el actualizador.
+# Uso: sube VERSION, añade la entrada en CHANGELOG.md, haz commit y ejecuta ./release.sh
+set -euo pipefail
+cd "$(dirname "$0")"
+
+VERSION="$(cat VERSION)"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Hay cambios sin commit."; exit 1; }
+NOTES="$(awk -v v="## [$VERSION]" 'index($0,v)==1{f=1;next} f&&/^## \[/{exit} f&&!/^---$/' CHANGELOG.md)"
+[ -n "$NOTES" ] || { echo "Falta la entrada $VERSION en CHANGELOG.md"; exit 1; }
+
+./build_mac.sh
+git push origin HEAD
+gh release create "v$VERSION" "dist/musicHunter-$VERSION.dmg" \
+    --target "$(git rev-parse HEAD)" --title "musicHunter $VERSION" --notes "$NOTES"

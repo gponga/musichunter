@@ -74,6 +74,7 @@ async def run_pipeline(
     mode="full"           — URL → fingerprint → Soulseek download
     mode="tracklist_only" — URL → fingerprint → folder + txt (no download)
     mode="download_only"  — pasted tracklist text → Soulseek download
+    mode="direct"         — URL (YouTube, SoundCloud…) → descarga ese audio tal cual
     mode="spotify"        — URL de canción, playlist o álbum de Spotify → metadata (spotdl) → Soulseek download
     """
     from datetime import datetime as _dt
@@ -99,6 +100,11 @@ async def run_pipeline(
 
     if url:
         url = clean_url(url)
+
+    # ── Mode: direct (un enlace → su audio, sin identificar nada) ─────
+    if mode == "direct":
+        await _download_direct(url or "", config, emit)
+        return
 
     # ── Mode: download_only (pasted tracklist) ────────────────────────
     if mode == "download_only":
@@ -614,3 +620,70 @@ async def _download_from_youtube(
         "message": f"[{index+1}/{total}] ✓ Descargado (YouTube): {artist} — {song}",
     })
     return True
+
+
+async def _download_direct(url: str, config: AppConfig, emit: Emit):
+    """Descarga el audio del propio enlace con yt-dlp. Una lista (set de SoundCloud…) baja entera."""
+    if not url.lower().startswith(("http://", "https://")):
+        await emit("error", {"message": "Pega un enlace que empiece por http:// o https://"})
+        return
+    if "spotify.com" in url.lower():
+        await emit("error", {"message": "Spotify no permite descarga directa: usa la pestaña Spotify."})
+        return
+
+    folder = Path(config.download_path) / "[Directas]"
+    folder.mkdir(parents=True, exist_ok=True)
+    await emit("folder", {"folder": str(folder), "name": folder.name})
+    await emit("step", {"step": "downloading", "message": "Descargando audio...", "progress": 0})
+
+    quality = f"{config.quality}K" if config.format == "mp3" else "0"
+    cmd = [
+        str(_venv_python()), "-m", "yt_dlp",
+        "-x", "--audio-format", config.format, "--audio-quality", quality,
+        "--embed-metadata", "--ffmpeg-location", str(FFMPEG_BIN),
+        "--newline", "--progress",
+        "--progress-template", "download:MH|P|%(progress._percent_str)s",
+        "--print", "before_dl:MH|T|%(uploader|)s|%(title)s",
+        "--print", "after_move:MH|F|%(filepath)s",
+        "-o", str(folder).replace("%", "%%") + "/%(title).150B [%(id)s].%(ext)s",
+        "--", url,
+    ]
+    proc = await asyncio.create_subprocess_exec(
+        *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+    )
+    tracks: list[dict] = []
+    done = 0
+    error = ""
+    try:
+        async for raw in proc.stdout:
+            line = raw.decode(errors="replace").strip()
+            if line.startswith("MH|T|"):
+                _, _, uploader, title = line.split("|", 3)
+                tracks.append({"artist": uploader or "—", "song_name": title, "time_in_mix": "—"})
+                await emit("tracklist", {"tracks": tracks, "mix_info": {"title": title}})
+                for i in range(done):
+                    await emit("track_status", {"index": i, "status": "done"})
+                await emit("track_status", {"index": len(tracks) - 1, "status": "downloading"})
+            elif line.startswith("MH|P|") and tracks:
+                try:
+                    pct = float(line[5:].strip().rstrip("%"))
+                except ValueError:
+                    continue
+                await emit("track_progress", {"index": len(tracks) - 1, "progress": pct})
+            elif line.startswith("MH|F|"):
+                done += 1
+                await emit("track_status", {
+                    "index": len(tracks) - 1, "status": "done", "filename": Path(line[5:]).name,
+                })
+            elif line.startswith("ERROR:"):
+                error = line[6:].strip()[:300]
+        await proc.wait()
+    finally:
+        if proc.returncode is None:  # cancelado por el usuario
+            proc.kill()
+            await proc.wait()
+
+    if not done:
+        await emit("error", {"message": f"No se pudo descargar: {error or 'enlace no soportado'}"})
+        return
+    await emit("complete", {"folder": str(folder), "total": max(len(tracks), done), "done": done})

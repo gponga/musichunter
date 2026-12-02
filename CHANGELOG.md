@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0] - 2026-12-02
+
+### ✨ Novedades
+- **Descarga por enlace directo**: en la pestaña Descargar, además de pegar un tracklist, se puede pegar un enlace (YouTube, SoundCloud, Mixcloud, Bandcamp…) y baja ese audio en el formato elegido, dentro de la carpeta `[Directas]`
+- **Actualizador**: al abrir, la app consulta la última release de GitHub. Si hay versión nueva muestra un aviso con botón; descarga el .dmg, verifica el checksum, reemplaza la app y la reabre
+- `release.sh` construye el .dmg y publica la release
+
+---
 ## [0.8.1] - 2026-10-04
 
 ### 🔧 Mejoras

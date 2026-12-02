@@ -7,14 +7,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .config import AppConfig
 from .pipeline import run_pipeline
-from . import slskd_manager
+from . import slskd_manager, updater
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -44,6 +44,30 @@ _job_folders: dict[str, str] = {}  # {job_id: carpeta de sesión} — sobrevive 
 @app.get("/", response_class=HTMLResponse)
 async def index():
     return (STATIC_DIR / "index.html").read_text().replace("__VERSION__", VERSION)
+
+
+@app.get("/api/update")
+async def check_update():
+    try:
+        info = await updater.check()
+    except Exception as e:  # sin red o sin releases: la app sigue igual
+        logger.info(f"Update check failed: {e}")
+        return {"available": False}
+    info["blocker"] = updater.install_blocker(updater.app_bundle())
+    return info
+
+
+@app.post("/api/update")
+async def install_update(x_musichunter: str = Header()):
+    """La cabecera propia obliga a preflight CORS: una web externa no puede disparar esto."""
+    if any(not job["task"].done() for job in _jobs.values()):
+        raise HTTPException(409, "Hay un proceso en marcha. Espera a que termine.")
+    try:
+        await updater.install()
+    except Exception as e:
+        logger.exception("Update failed")
+        raise HTTPException(500, str(e))
+    return {"ok": True}
 
 
 @app.get("/api/config")
@@ -163,7 +187,7 @@ async def _restart_slskd(config: AppConfig):
 
 
 class JobRequest(BaseModel):
-    mode: str = "full"  # "full" | "tracklist_only" | "download_only" | "spotify"
+    mode: str = "full"  # "full" | "tracklist_only" | "download_only" | "spotify" | "direct"
     url: str | None = None
     tracklist_text: str | None = None
     session_name: str | None = None
@@ -176,7 +200,7 @@ async def create_job(req: JobRequest):
     needs_slskd = req.mode in ("full", "download_only", "spotify") and not req.use_youtube
     if needs_slskd and not config.is_configured():
         raise HTTPException(400, "App not configured. Set your Soulseek credentials first.")
-    if req.mode in ("full", "tracklist_only", "spotify") and not req.url:
+    if req.mode in ("full", "tracklist_only", "spotify", "direct") and not req.url:
         raise HTTPException(400, "Se requiere una URL para este modo.")
     if req.mode == "download_only" and not req.tracklist_text:
         raise HTTPException(400, "Se requiere el texto del tracklist.")

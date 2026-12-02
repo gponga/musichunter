@@ -115,6 +115,13 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
   padding: 10px 26px; display: none; align-items: flex-start; gap: 10px; flex-shrink: 0;
 }
 #setup-banner.show { display: flex; }
+#update-banner {
+  background: rgba(245,193,46,.08); border: 1px solid rgba(245,193,46,.25); border-radius: 12px;
+  margin: 0 26px 16px; padding: 10px 14px; display: none; align-items: center; gap: 10px; flex-shrink: 0;
+  font-size: 12.5px; color: var(--text);
+}
+#update-banner.show { display: flex; }
+#update-banner .bn-btn { background: var(--accent); color: #1A1306; }
 .bn-icon { color: var(--err); font-size: 11px; font-weight: 800; margin-top: 2px; flex-shrink: 0; }
 .bn-title { font-weight: 700; font-size: 12px; color: #ffb5b0; }
 .bn-sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
@@ -937,9 +944,22 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
       </button>
     </div>
 
+    <div id="update-banner">
+      <div style="flex:1">
+        <div style="font-weight:800">Hay una versión nueva: <span id="update-version"></span></div>
+        <div class="bn-sub" id="update-sub">Se descarga, se instala y la app se vuelve a abrir.</div>
+      </div>
+      <button class="bn-btn" id="update-btn">Actualizar</button>
+    </div>
+
     <!-- Input section -->
     <div class="input-section">
       <div class="input-label" id="input-label">Enlace de sesión</div>
+
+      <div class="seg-tabs" id="dl-source-tabs" style="display:none; margin-bottom:12px">
+        <button class="seg-tab active" data-src="tracklist">Pegar tracklist</button>
+        <button class="seg-tab" data-src="link">Enlace directo</button>
+      </div>
 
       <!-- URL mode -->
       <div id="url-area">
@@ -1380,20 +1400,58 @@ document.querySelectorAll('.mode-tab').forEach(tab => {
     if (currentMode === tab.dataset.mode) return;
     currentMode = tab.dataset.mode;
     document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t === tab));
-    const isDL = currentMode === 'download_only';
-    document.getElementById('url-area').style.display   = isDL ? 'none'  : 'block';
-    document.getElementById('paste-area').style.display = isDL ? 'block' : 'none';
-    document.getElementById('input-label').textContent  = MODE_INPUT_LABELS[currentMode];
-    document.getElementById('mode-label-text').textContent = MODE_LABELS[currentMode];
-    const lblMap = { full:'Analizar y Descargar', tracklist_only:'Generar Tracklist', download_only:'Descargar Tracklist', spotify:'Descargar de Spotify' };
-    document.getElementById('submit-btn-label').textContent = lblMap[currentMode];
-    document.getElementById('youtube-only-row').style.display = currentMode === 'tracklist_only' ? 'none' : 'flex';
-    document.getElementById('url-input').placeholder = currentMode === 'spotify'
-      ? 'Pega el enlace de una canción, playlist o álbum de Spotify'
-      : 'Pega el enlace (YouTube, SoundCloud, Mixcloud…)';
-    checkConfigStatus();
+    renderInputArea();
   });
 });
+
+let dlSource = 'tracklist';   // pestaña Descargar: 'tracklist' | 'link'
+const isDirectLink = () => currentMode === 'download_only' && dlSource === 'link';
+
+function renderInputArea() {
+  const direct = isDirectLink();
+  const paste = currentMode === 'download_only' && !direct;
+  document.getElementById('dl-source-tabs').style.display = currentMode === 'download_only' ? 'flex' : 'none';
+  document.getElementById('url-area').style.display   = paste ? 'none'  : 'block';
+  document.getElementById('paste-area').style.display = paste ? 'block' : 'none';
+  document.getElementById('input-label').textContent  = direct ? 'Enlace del archivo' : MODE_INPUT_LABELS[currentMode];
+  document.getElementById('mode-label-text').textContent = direct ? 'Modo · Descarga directa' : MODE_LABELS[currentMode];
+  const lblMap = { full:'Analizar y Descargar', tracklist_only:'Generar Tracklist', download_only:'Descargar Tracklist', spotify:'Descargar de Spotify' };
+  document.getElementById('submit-btn-label').textContent = direct ? 'Descargar archivo' : lblMap[currentMode];
+  document.getElementById('youtube-only-row').style.display = currentMode === 'tracklist_only' || direct ? 'none' : 'flex';
+  document.getElementById('url-input').placeholder = currentMode === 'spotify'
+    ? 'Pega el enlace de una canción, playlist o álbum de Spotify'
+    : 'Pega el enlace (YouTube, SoundCloud, Mixcloud…)';
+  checkConfigStatus();
+}
+
+document.querySelectorAll('#dl-source-tabs .seg-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    dlSource = tab.dataset.src;
+    document.querySelectorAll('#dl-source-tabs .seg-tab').forEach(t => t.classList.toggle('active', t === tab));
+    renderInputArea();
+  });
+});
+
+// ── Actualizador ──────────────────────────────────────────────────────
+fetch('/api/update').then(r => r.json()).then(u => {
+  if (!u.available) return;
+  document.getElementById('update-version').textContent = 'v' + u.latest;
+  const btn = document.getElementById('update-btn');
+  const sub = document.getElementById('update-sub');
+  if (u.blocker) { sub.textContent = u.blocker; btn.style.display = 'none'; }
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'Actualizando…';
+    sub.textContent = 'Descargando. No cierres la app.';
+    try {
+      const res = await fetch('/api/update', { method: 'POST', headers: { 'X-MusicHunter': '1' } });
+      if (!res.ok) throw new Error((await res.json()).detail || 'Error desconocido');
+      sub.textContent = 'Reiniciando…';
+    } catch (e) {
+      sub.textContent = e.message; btn.disabled = false; btn.textContent = 'Reintentar';
+    }
+  };
+  document.getElementById('update-banner').classList.add('show');
+}).catch(() => {});
 
 // Show/hide URL clear button
 document.getElementById('url-input').addEventListener('input', function() {
@@ -1527,7 +1585,7 @@ document.getElementById('save-config').onclick = async () => {
 async function checkConfigStatus() {
   try {
     const s = await fetch('/api/config/status').then(r => r.json());
-    const needsSlskd = currentMode !== 'tracklist_only';
+    const needsSlskd = currentMode !== 'tracklist_only' && !isDirectLink();
     const blocked = needsSlskd && !s.configured;
     document.getElementById('setup-banner').classList.toggle('show', blocked);
     document.getElementById('settings-badge').classList.toggle('show', blocked);
@@ -1592,7 +1650,8 @@ function cleanYouTubeUrl(raw) {
 function startJob() {
   let body = { mode: currentMode };
   body.use_youtube = document.getElementById('youtube-only-checkbox').checked;
-  if (currentMode === 'download_only') {
+  if (isDirectLink()) body.mode = 'direct';
+  if (currentMode === 'download_only' && !isDirectLink()) {
     const text = document.getElementById('tracklist-text').value.trim();
     if (!text) return;
     body.tracklist_text = text;
@@ -1792,7 +1851,7 @@ const TOUR_STEPS = [
   { sel: null, title: 'Bienvenido a musicHunter',
     body: 'Pega el enlace de una sesión y la app identifica cada tema y lo descarga. Te enseño las partes en 1 minuto.' },
   { sel: '#mode-tabs', title: 'Elige qué quieres hacer',
-    body: '<b>Análisis completo</b>: identifica los temas de una sesión y los descarga. <b>Solo tracklist</b>: solo la lista. <b>Descargar</b>: pega tú la lista. <b>Spotify</b>: una canción, playlist o álbum.' },
+    body: '<b>Análisis completo</b>: identifica los temas de una sesión y los descarga. <b>Solo tracklist</b>: solo la lista. <b>Descargar</b>: pega tú la lista o un enlace directo. <b>Spotify</b>: una canción, playlist o álbum.' },
   { sel: '.url-row', title: 'Pega aquí el enlace',
     body: 'YouTube, SoundCloud o Mixcloud para sesiones; un enlace de Spotify en el modo Spotify.' },
   { sel: '#youtube-only-row', title: 'Alternativa: YouTube',

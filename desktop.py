@@ -9,7 +9,7 @@ import time
 import uvicorn
 import webview
 
-from app import slskd_manager
+from app import slskd_manager, updater
 from app.main import app
 
 
@@ -39,6 +39,7 @@ def main():
     # Cmd+Q termina el proceso sin volver de webview.start(): apagar slskd aquí también
     window.events.closed += slskd_manager.kill_now
     atexit.register(slskd_manager.kill_now)
+    updater.quit_app = window.destroy
     webview.start()
 
     # Ventana cerrada: parar uvicorn (el lifespan detiene slskd)
