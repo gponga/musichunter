@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.5] - 2026-12-03
+
+### 🔧 Mejoras
+- FFmpeg compilado por el propio proyecto (versión LGPL, solo con lo necesario): el instalador pesa menos y el código fuente se adjunta a cada versión
+
+---
 ## [0.9.4] - 2026-12-02
 
 ### ✨ Novedades

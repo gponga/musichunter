@@ -1,22 +1,20 @@
 # Programas de terceros incluidos en musicHunter
 
-El instalador incluye estos programas, sin modificar, y musicHunter los ejecuta como procesos aparte.
+El instalador incluye estos programas, sin modificar su código, y musicHunter los ejecuta como procesos aparte.
 Cada uno conserva su propia licencia. Se distribuyen sin ninguna garantía.
 
 ## FFmpeg y FFprobe 9.0.2
 
 - Copyright (c) 2000-2026 the FFmpeg developers
-- Licencia: GNU General Public License, versión 3 o posterior: [GPL-3.0.txt](GPL-3.0.txt)
-- Binarios compilados por Martin Riedl: https://ffmpeg.martin-riedl.de
-- Código fuente de FFmpeg: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
-- Scripts de compilación, que obtienen las bibliotecas incluidas (x264, x265, LAME y otras):
-  https://git.martin-riedl.de/ffmpeg/build-script
-
-Configuración de compilación:
-
-```
-configuration: --prefix=/Volumes/ffmpeg_arm64/out --pkg-config-flags=--static --extra-version='https://www.martin-riedl.de' --enable-gray --enable-libxml2 --enable-version3 --enable-gpl --enable-openssl --enable-libfreetype --enable-fontconfig --enable-libharfbuzz --enable-libbluray --enable-libsnappy --enable-libsrt --enable-libvmaf --enable-libass --enable-libklvanc --enable-libzimg --enable-libzvbi --enable-libaom --enable-libdav1d --enable-libopenh264 --enable-libopenjpeg --enable-librav1e --enable-libsvtav1 --enable-libvpx --enable-libvvenc --enable-libwebp --enable-libx264 --enable-libx265 --enable-libmp3lame --enable-libopus --enable-libvorbis --enable-libtheora
-```
+- Licencia: GNU Lesser General Public License, versión 2.1 o posterior: [LGPL-2.1.txt](LGPL-2.1.txt)
+- Incluyen LAME 3.100 (codificador MP3, https://lame.sourceforge.io), enlazado estáticamente.
+  Licencia GNU Library General Public License, versión 2 o posterior: [LAME-LGPL-2.0.txt](LAME-LGPL-2.0.txt)
+- Compilados por el proyecto musicHunter, sin modificar el código fuente.
+- Código fuente: `ffmpeg-9.0.2.tar.xz` y `lame-3.100.tar.gz`, adjuntos a cada release desde la 0.9.5
+  en https://github.com/gponga/musichunter/releases
+- Compilación (para recompilarlos o enlazar otra versión de LAME):
+  [build_ffmpeg.sh](https://github.com/gponga/musichunter/blob/main/build_ffmpeg.sh), con las opciones
+  `--disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-zlib --enable-securetransport --enable-libmp3lame`
 
 ## slskd 0.22.4
 

@@ -1,13 +1,12 @@
 #!/bin/bash
 # Construye dist/musicHunter.app (autocontenida, Apple Silicon) y dist/musicHunter-<versión>.dmg.
-# Mete dentro: Python embebido + dependencias (idénticas a .venv), slskd, ffmpeg/ffprobe estáticos.
+# Mete dentro: Python embebido + dependencias (idénticas a .venv), slskd, ffmpeg/ffprobe (build_ffmpeg.sh).
 # Uso: ./build_mac.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 
 VERSION="$(cat VERSION)"
 PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/20260929/cpython-3.13.15%2B20260929-aarch64-apple-darwin-install_only_stripped.tar.gz"
-FFMPEG_URL="https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2"
 
 CACHE="build/cache"
 APP="dist/musicHunter.app"
@@ -17,15 +16,13 @@ rm -rf "$APP" dist/*.dmg
 
 fetch() { [ -f "$CACHE/$2" ] || curl -fL --retry 3 -o "$CACHE/$2" "$1"; }
 fetch "$PY_URL" python.tar.gz
-fetch "$FFMPEG_URL/ffmpeg.zip" ffmpeg.zip
-fetch "$FFMPEG_URL/ffprobe.zip" ffprobe.zip
+./build_ffmpeg.sh   # FFmpeg propio (LGPL) → $CACHE/ffmpeg-bin
 
 echo "▶ Estructura del bundle"
 mkdir -p "$APP/Contents/MacOS" "$RES/bin"
 cp -R app static desktop.py VERSION "$RES/"
 cp -R bin/slskd bin/wwwroot "$RES/bin/"
-unzip -oq "$CACHE/ffmpeg.zip" -d "$RES/bin"
-unzip -oq "$CACHE/ffprobe.zip" -d "$RES/bin"
+cp "$CACHE/ffmpeg-bin/ffmpeg" "$CACHE/ffmpeg-bin/ffprobe" "$RES/bin/"
 cp assets/AppIcon.icns "$RES/"
 cp -R licencias "$RES/"
 find "$RES" -name "__pycache__" -prune -exec rm -rf {} + -o -name ".DS_Store" -delete

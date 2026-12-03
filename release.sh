@@ -12,5 +12,7 @@ NOTES="$(awk -v v="## [$VERSION]" 'index($0,v)==1{f=1;next} f&&/^## \[/{exit} f&
 cmp -s static/guia.html docs/guia.html || { echo "docs/guia.html distinta de static/guia.html: cópiala y haz commit."; exit 1; }
 ./build_mac.sh
 git push origin HEAD
+# Las fuentes de FFmpeg y LAME acompañan al binario (obligación de la LGPL)
 gh release create "v$VERSION" "dist/musicHunter-$VERSION.dmg" \
+    build/cache/src/ffmpeg-9.0.2.tar.xz build/cache/src/lame-3.100.tar.gz build_ffmpeg.sh \
     --target "$(git rev-parse HEAD)" --title "musicHunter $VERSION" --notes "$NOTES"
