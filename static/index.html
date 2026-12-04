@@ -887,6 +887,9 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
 .um-notes strong { color: var(--text); }
 .um-notes code { font-family: var(--mono); font-size: 11.5px; word-break: break-all; }
 #um-status { font-size: 12.5px; color: var(--muted); margin-top: 14px; min-height: 18px; }
+#um-bar { display: none; height: 10px; margin-top: 8px; background: var(--bg); border: 1px solid var(--bd); border-radius: 6px; overflow: hidden; }
+#um-bar.show { display: block; }
+#um-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s linear; }
 #um-alt { display: none; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 12.5px; }
 #um-alt.show { display: flex; }
 #um-alt a { color: var(--accent); }
@@ -1228,8 +1231,27 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
       <div class="d-label">Carpeta de descarga</div>
       <div class="d-with-btn">
         <input class="d-input" type="text" id="cfg-path" placeholder="/Users/tu/Music/musicHunter"/>
-        <button type="button" class="d-btn" id="pick-folder-btn">📁</button>
+        <button type="button" class="d-btn" id="pick-folder-btn">📁 Elegir</button>
       </div>
+      <div class="d-hint warn" id="share-note" aria-live="polite"></div>
+    </div>
+
+    <div class="d-field" style="margin-top:4px">
+      <div class="toggle-card">
+        <div class="tc-labels">
+          <span class="tc-title">Compartir en Soulseek</span>
+          <span class="tc-desc">Activado, tu carpeta de descarga entera se comparte automáticamente. Desactivado, es posible que no puedas intercambiar archivos con algunos usuarios.</span>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="cfg-share" aria-label="Compartir en Soulseek" checked/>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="d-field">
+      <div class="d-label">Carpetas que se están compartiendo</div>
+      <div id="share-list" aria-live="polite">Comprobando…</div>
     </div>
 
     <div class="d-field">
@@ -1248,24 +1270,6 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
         <button class="seg-tab" data-q="192">192</button>
         <button class="seg-tab active" data-q="320">320 <span style="font-size:10px;font-weight:600">kbps</span></button>
       </div>
-    </div>
-
-    <div class="d-field" style="margin-top:4px">
-      <div class="toggle-card">
-        <div class="tc-labels">
-          <span class="tc-title">Compartir en Soulseek</span>
-          <span class="tc-desc">Activado, otros usuarios pueden ver y descargar todo lo que haya en tu carpeta de descargas. Desactivado, es posible que no puedas intercambiar archivos con algunos usuarios.</span>
-        </div>
-        <label class="toggle">
-          <input type="checkbox" id="cfg-share" aria-label="Compartir en Soulseek" checked/>
-          <span class="toggle-slider"></span>
-        </label>
-      </div>
-    </div>
-
-    <div class="d-field">
-      <div class="d-label">Carpetas que se están compartiendo</div>
-      <div id="share-list" aria-live="polite">Comprobando…</div>
     </div>
 
     <div class="d-field" style="margin-top:4px">
@@ -1316,6 +1320,7 @@ body { font-family: var(--font); font-size: 14px; background: var(--bg); overflo
     <h2 id="um-title">musicHunter <span id="um-version"></span></h2>
     <div class="um-notes" id="um-notes" tabindex="0"></div>
     <div id="um-status" aria-live="polite"></div>
+    <div id="um-bar" role="progressbar" aria-label="Progreso de la actualización" aria-valuemin="0" aria-valuemax="100"><i></i></div>
     <button class="cta-btn" id="um-btn">Actualizar</button>
     <div id="um-alt">
       <a id="um-manual" href="#" target="_blank">Descargar manualmente</a>
@@ -1502,6 +1507,33 @@ function notesHtml(md) {
   return html + (list ? '</ul>' : '');
 }
 
+function setBar(percent) {
+  const bar = document.getElementById('um-bar');
+  bar.classList.add('show');
+  bar.setAttribute('aria-valuenow', percent);
+  bar.firstElementChild.style.width = percent + '%';
+}
+
+// Consulta el avance mientras dura la instalación; devuelve la función que lo detiene
+function trackUpdate(status) {
+  const labels = { verify: 'Comprobando la descarga…', install: 'Instalando…', restart: 'Reiniciando…' };
+  let active = true;
+  setBar(0);
+  const tick = async () => {
+    try {
+      const p = await fetch('/api/update/progress').then(r => r.json());
+      if (!active) return;
+      if (p.phase === 'download') {
+        setBar(p.percent || 0);
+        status.textContent = `Descargando… ${p.percent || 0}%. No cierres la app.`;
+      } else if (labels[p.phase]) { setBar(100); status.textContent = labels[p.phase]; }
+    } catch (e) {}
+    if (active) setTimeout(tick, 500);
+  };
+  setTimeout(tick, 500);
+  return () => { active = false; };
+}
+
 function showUpdate(u) {
   const modal = document.getElementById('update-modal');
   const btn = document.getElementById('um-btn');
@@ -1519,12 +1551,17 @@ function showUpdate(u) {
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = 'Actualizando…';
     alt.classList.remove('show');
-    status.textContent = 'Descargando (unos 300 MB). No cierres la app.';
+    status.textContent = 'Preparando la descarga…';
+    const stopProgress = trackUpdate(status);
     try {
       const res = await fetch('/api/update', { method: 'POST', headers: { 'X-MusicHunter': '1' } });
       if (!res.ok) throw new Error((await res.json()).detail || 'Error desconocido');
+      stopProgress();
+      setBar(100);
       status.textContent = 'Instalada. Reiniciando…';
     } catch (e) {
+      stopProgress();
+      document.getElementById('um-bar').classList.remove('show');
       btn.disabled = false; btn.textContent = 'Reintentar';
       fail(e.message);
     }
@@ -1597,6 +1634,7 @@ async function loadConfig() {
     });
     document.getElementById('cfg-fallback').checked = cfg.quality_fallback !== false;
     document.getElementById('cfg-share').checked = cfg.slsk_share !== false;
+    updateShareNote();
     document.getElementById('cfg-acr-key').value = cfg.acrcloud_access_key || '';
     document.getElementById('cfg-acr-secret').value = '';
     document.getElementById('cfg-acr-secret').placeholder = cfg.acrcloud_access_secret === '***'
@@ -1635,6 +1673,13 @@ document.getElementById('toggle-pass').addEventListener('click', () => {
   document.getElementById('toggle-pass').textContent = inp.type === 'password' ? '👁' : '🙈';
 });
 
+function updateShareNote() {
+  document.getElementById('share-note').textContent = document.getElementById('cfg-share').checked
+    ? '⚠ Todo lo que haya en esta carpeta y sus subcarpetas se comparte automáticamente en Soulseek: otros usuarios pueden verlo y descargarlo. Usa una carpeta solo para música.'
+    : 'Compartir está desactivado: esta carpeta no se ofrece a otros usuarios.';
+}
+document.getElementById('cfg-share').addEventListener('change', updateShareNote);
+
 document.getElementById('pick-folder-btn').addEventListener('click', async () => {
   const btn = document.getElementById('pick-folder-btn');
   btn.textContent = '⏳'; btn.disabled = true;
@@ -1642,7 +1687,7 @@ document.getElementById('pick-folder-btn').addEventListener('click', async () =>
     const res = await fetch('/api/pick-folder').then(r => r.json());
     if (res.path) document.getElementById('cfg-path').value = res.path;
   } catch(e) {}
-  finally { btn.textContent = '📁'; btn.disabled = false; }
+  finally { btn.textContent = '📁 Elegir'; btn.disabled = false; }
 });
 
 document.getElementById('save-config').onclick = async () => {
@@ -1664,11 +1709,19 @@ document.getElementById('save-config').onclick = async () => {
   if (acrSecret) body.acrcloud_access_secret = acrSecret;
   const btn = document.getElementById('save-config');
   btn.disabled = true; btn.textContent = 'Guardando…';
-  await fetch('/api/config', {
+  const saved = await fetch('/api/config', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  const note = document.getElementById('share-note');
+  if (!saved.ok) {
+    note.textContent = '⚠ No se ha guardado: ' + ((await saved.json().catch(() => ({}))).detail || 'error desconocido');
+    note.scrollIntoView({ block: 'center' });
+    btn.textContent = 'Guardar ajustes'; btn.disabled = false;
+    return;
+  }
+  updateShareNote();
   btn.textContent = passVal ? '✓ Guardado — reconectando…' : '✓ Guardado';
   btn.style.background = 'var(--green)'; btn.style.color = '#fff';
   setTimeout(() => {
@@ -1966,7 +2019,7 @@ const TOUR_STEPS = [
   { sel: '.tracklist-area', title: 'El tracklist',
     body: 'Los temas identificados, con su minuto y la confianza de la detección. No es 100% fiable: revísalo antes de descargar.' },
   { sel: '#settings-btn', title: 'Ajustes y guía',
-    body: 'Aquí pones tu cuenta de Soulseek, la carpeta de descargas y las claves de ACRCloud. Dentro tienes una <b>guía paso a paso</b>. El botón <b>?</b> de al lado repite este tour.' },
+    body: 'Aquí pones tu cuenta de Soulseek, eliges la carpeta de descargas (<b>todo lo que haya en ella se comparte en Soulseek</b> mientras compartir esté activado) y las claves de ACRCloud. Dentro tienes una <b>guía paso a paso</b>. El botón <b>?</b> de al lado repite este tour.' },
 ];
 let tourIdx = 0;
 

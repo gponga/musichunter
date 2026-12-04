@@ -23,6 +23,20 @@ VERSION = (ROOT / "VERSION").read_text().strip()
 # desktop.py pone aquí el cierre de la ventana
 quit_app: Callable[[], None] | None = None
 
+# fase de la instalación en marcha y, mientras descarga, archivo y tamaño final
+_state: dict = {"phase": "", "file": None, "size": 0}
+
+
+def progress() -> dict:
+    """Fase actual y porcentaje descargado (None si no se está descargando)."""
+    percent = None
+    if _state["phase"] == "download" and _state["size"]:
+        try:
+            percent = min(100, _state["file"].stat().st_size * 100 // _state["size"])
+        except OSError:
+            percent = 0
+    return {"phase": _state["phase"], "percent": percent}
+
 
 def parse_version(v: str) -> tuple[int, ...]:
     try:
@@ -62,6 +76,7 @@ def parse_release(data: dict, current: str = VERSION) -> dict:
         "available": bool(asset) and parse_version(latest) > parse_version(current),
         "url": asset["browser_download_url"] if asset else "",
         "digest": (asset.get("digest") or "") if asset else "",
+        "size": (asset.get("size") or 0) if asset else 0,
     }
 
 
@@ -124,14 +139,18 @@ async def install() -> None:
     mount = work / "mount"
     mount.mkdir(parents=True)
     dmg = work / "musicHunter.dmg"
+    _state.update(phase="download", file=dmg, size=info["size"])
     await _run("/usr/bin/curl", "-fsSL", "--retry", "3", "--proto", "=https", "-o", str(dmg), info["url"])
 
+    _state["phase"] = "verify"
     algo, _, expected = info["digest"].partition(":")
     if algo == "sha256":
         with dmg.open("rb") as fh:
-            if hashlib.file_digest(fh, "sha256").hexdigest() != expected:
+            digest = await asyncio.to_thread(hashlib.file_digest, fh, "sha256")
+            if digest.hexdigest() != expected:
                 raise RuntimeError("La descarga está dañada (checksum distinto).")
 
+    _state["phase"] = "install"
     staged = bundle.parent / f".{bundle.stem}.update.app"
     shutil.rmtree(staged, ignore_errors=True)
     await _run("/usr/bin/hdiutil", "attach", "-nobrowse", "-readonly", "-quiet",
@@ -150,6 +169,7 @@ async def install() -> None:
         raise RuntimeError("El instalador descargado no es una versión nueva de musicHunter.")
     await _run("/usr/bin/codesign", "--verify", "--strict", str(staged))
 
+    _state["phase"] = "restart"
     subprocess.Popen(
         ["/bin/bash", "-c", swap_script(os.getpid(), bundle, staged, dmg)],
         start_new_session=True,

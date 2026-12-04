@@ -40,6 +40,22 @@ def find_slskd() -> Path | None:
     return Path(found) if found else None
 
 
+def folder_error(path: str, share: bool) -> str | None:
+    """Motivo para rechazar una carpeta de descargas, o None si sirve."""
+    if not os.path.isabs(path):
+        return "Elige una carpeta con el botón o escribe su ruta completa."
+    if not share:
+        return None
+    home = Path.home().resolve()
+    personal = [Path("/"), Path("/Users"), Path("/Volumes"), home]
+    personal += [home / name for name in ("Desktop", "Documents", "Downloads", "Library")]
+    # Escritorio o Documentos pueden ser enlaces (iCloud): resolver los dos lados
+    if Path(path).resolve() in [p.resolve() for p in personal]:
+        return ("Esa carpeta tiene archivos personales y se compartiría entera. "
+                "Elige o crea una carpeta solo para música.")
+    return None
+
+
 def build_env(username: str, password: str, downloads_dir: str, data_dir: Path, share: bool) -> dict:
     env = os.environ.copy()
     env.pop("SLSKD_SHARED_DIR", None)  # solo se comparte si el usuario lo activa

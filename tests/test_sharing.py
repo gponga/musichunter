@@ -22,6 +22,13 @@ class SharingTest(unittest.TestCase):
     def test_on_shares_download_folder(self):
         self.assertEqual(env(True)["SLSKD_SHARED_DIR"], "/musica")
 
+    def test_personal_folders_cannot_be_shared(self):
+        home = Path.home()
+        for path in ("/", str(home), str(home / "Documents"), str(home / "Downloads") + "/", "", "musica"):
+            self.assertIsNotNone(slskd_manager.folder_error(path, True), path)
+        self.assertIsNone(slskd_manager.folder_error(str(home / "Music" / "musicHunter"), True))
+        self.assertIsNone(slskd_manager.folder_error(str(home / "Documents"), False))
+
     def test_summary_maps_to_local_folders(self):
         shares = {"local": [{"remotePath": "musica", "localPath": "/Users/x/musica", "isExcluded": False}]}
         contents = [{"name": "musica\\set", "files": [{}, {}]}]

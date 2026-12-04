@@ -18,6 +18,18 @@ class UpdaterTest(unittest.TestCase):
         for tag in ("v0.9.0", "v0.8.9", "basura"):
             self.assertFalse(updater.parse_release(release(tag), "0.9.0")["available"])
 
+    def test_download_progress(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dmg = Path(tmp) / "a.dmg"
+            dmg.write_bytes(b"x" * 25)
+            try:
+                updater._state.update(phase="download", file=dmg, size=100)
+                self.assertEqual(updater.progress(), {"phase": "download", "percent": 25})
+                updater._state["phase"] = "verify"
+                self.assertIsNone(updater.progress()["percent"])
+            finally:
+                updater._state.update(phase="", file=None, size=0)
+
     def test_foreign_download_url_is_ignored(self):
         data = release("v9.0.0", "https://example.com/musicHunter.dmg")
         self.assertFalse(updater.parse_release(data, "0.9.0")["available"])

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import subprocess
 import uuid
 from contextlib import asynccontextmanager
@@ -70,6 +71,11 @@ async def install_update(x_musichunter: str = Header()):
     return {"ok": True}
 
 
+@app.get("/api/update/progress")
+async def update_progress():
+    return updater.progress()
+
+
 @app.get("/api/config")
 async def get_config():
     return AppConfig.load().to_dict()
@@ -97,7 +103,7 @@ async def pick_folder():
     """Open native macOS folder picker and return the selected path."""
     proc = await asyncio.create_subprocess_exec(
         "osascript", "-e",
-        'POSIX path of (choose folder with prompt "Elige la carpeta de descarga:")',
+        'POSIX path of (choose folder with prompt "Elige la carpeta de descarga. Si compartes en Soulseek, todo lo que haya dentro será visible para otros usuarios.")',
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
     )
@@ -175,6 +181,15 @@ class ConfigUpdate(BaseModel):
 async def update_config(body: ConfigUpdate):
     config = AppConfig.load()
     updates = body.model_dump(exclude_none=True)
+
+    if "download_path" in updates:
+        updates["download_path"] = os.path.expanduser(updates["download_path"].strip())
+    new_path = updates.get("download_path", config.download_path)
+    new_share = updates.get("slsk_share", config.slsk_share)
+    # solo al cambiar carpeta o activar compartir: una config antigua puede seguir guardando lo demás
+    if new_path != config.download_path or (new_share and not config.slsk_share):
+        if error := slskd_manager.folder_error(new_path, new_share):
+            raise HTTPException(400, error)
 
     # slskd needs restart if credentials, its downloads dir or sharing changed
     creds_changed = (

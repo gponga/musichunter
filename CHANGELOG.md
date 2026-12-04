@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.0] - 2026-12-03
+
+### ✨ Novedades
+- **musicHunter 1.0**: salimos de beta
+- **Barra de progreso al actualizar**, con el porcentaje descargado y el paso en curso
+- **Carpeta de descarga más clara**: botón Elegir y aviso de que todo su contenido se comparte automáticamente en Soulseek mientras compartir esté activado
+- Ya no se pueden compartir carpetas personales completas (tu usuario, Escritorio, Documentos, Descargas)
+
+---
 ## [0.9.5] - 2026-12-03
 
 ### 🔧 Mejoras
